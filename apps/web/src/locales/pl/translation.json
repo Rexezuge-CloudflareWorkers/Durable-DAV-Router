@@ -218,7 +218,10 @@
     "failedToRunReplication": "Nie udało się uruchomić synchronizacji.",
     "failedToDeleteReplication": "Nie udało się usunąć replikacji.",
     "failedToResolveConflict": "Nie udało się oznaczyć jako rozwiązane.",
-    "failedToLoadReplicationDecisions": "Nie udało się załadować decyzji."
+    "failedToLoadReplicationDecisions": "Nie udało się załadować decyzji.",
+    "sessionLoadFailedTitle": "Nie można wczytać konta",
+    "sessionLoadFailed": "Nie udało się sprawdzić sesji. Spróbuj ponownie.",
+    "sessionRetry": "Ponów"
   },
   "backends": {
     "add": "Dodaj backend",

@@ -218,7 +218,10 @@
     "failedToRunReplication": "执行同步失败。",
     "failedToDeleteReplication": "移除复制任务失败。",
     "failedToResolveConflict": "标记为已解决失败。",
-    "failedToLoadReplicationDecisions": "加载决策记录失败。"
+    "failedToLoadReplicationDecisions": "加载决策记录失败。",
+    "sessionLoadFailedTitle": "无法加载您的账户",
+    "sessionLoadFailed": "无法检查您的会话，请重试。",
+    "sessionRetry": "重试"
   },
   "backends": {
     "add": "添加后端",

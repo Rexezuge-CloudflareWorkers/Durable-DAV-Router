@@ -218,7 +218,10 @@
     "failedToRunReplication": "Impossibile avviare la sincronizzazione.",
     "failedToDeleteReplication": "Impossibile rimuovere la replica.",
     "failedToResolveConflict": "Impossibile contrassegnare come risolto.",
-    "failedToLoadReplicationDecisions": "Impossibile caricare le decisioni."
+    "failedToLoadReplicationDecisions": "Impossibile caricare le decisioni.",
+    "sessionLoadFailedTitle": "Impossibile caricare il tuo account",
+    "sessionLoadFailed": "Non è stato possibile verificare la sessione. Riprova.",
+    "sessionRetry": "Riprova"
   },
   "backends": {
     "add": "Aggiungi backend",

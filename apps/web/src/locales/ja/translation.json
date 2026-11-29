@@ -218,7 +218,10 @@
     "failedToRunReplication": "同期を実行できませんでした。",
     "failedToDeleteReplication": "レプリケーションを削除できませんでした。",
     "failedToResolveConflict": "解決済みに設定できませんでした。",
-    "failedToLoadReplicationDecisions": "決定を読み込めませんでした。"
+    "failedToLoadReplicationDecisions": "決定を読み込めませんでした。",
+    "sessionLoadFailedTitle": "アカウントを読み込めません",
+    "sessionLoadFailed": "セッションを確認できませんでした。もう一度お試しください。",
+    "sessionRetry": "再試行"
   },
   "backends": {
     "add": "バックエンドを追加",

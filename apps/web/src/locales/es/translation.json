@@ -218,7 +218,10 @@
     "failedToRunReplication": "No se pudo iniciar la sincronización.",
     "failedToDeleteReplication": "No se pudo quitar la replicación.",
     "failedToResolveConflict": "No se pudo marcar como resuelto.",
-    "failedToLoadReplicationDecisions": "No se pudieron cargar las decisiones."
+    "failedToLoadReplicationDecisions": "No se pudieron cargar las decisiones.",
+    "sessionLoadFailedTitle": "No se pudo cargar su cuenta",
+    "sessionLoadFailed": "No pudimos comprobar su sesión. Inténtelo de nuevo.",
+    "sessionRetry": "Reintentar"
   },
   "backends": {
     "add": "Agregar backend",

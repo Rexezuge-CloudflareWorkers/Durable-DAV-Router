@@ -218,7 +218,10 @@
     "failedToRunReplication": "Échec du lancement de la synchronisation.",
     "failedToDeleteReplication": "Échec du retrait de la réplication.",
     "failedToResolveConflict": "Échec du marquage comme résolu.",
-    "failedToLoadReplicationDecisions": "Échec du chargement des décisions."
+    "failedToLoadReplicationDecisions": "Échec du chargement des décisions.",
+    "sessionLoadFailedTitle": "Impossible de charger votre compte",
+    "sessionLoadFailed": "Nous n'avons pas pu vérifier votre session. Veuillez réessayer.",
+    "sessionRetry": "Réessayer"
   },
   "backends": {
     "add": "Ajouter un backend",

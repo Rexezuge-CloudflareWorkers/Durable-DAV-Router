@@ -218,7 +218,10 @@
     "failedToRunReplication": "동기화를 실행하지 못했습니다.",
     "failedToDeleteReplication": "복제를 제거하지 못했습니다.",
     "failedToResolveConflict": "해결됨으로 표시하지 못했습니다.",
-    "failedToLoadReplicationDecisions": "결정을 로드하지 못했습니다."
+    "failedToLoadReplicationDecisions": "결정을 로드하지 못했습니다.",
+    "sessionLoadFailedTitle": "계정을 불러올 수 없어요",
+    "sessionLoadFailed": "세션을 확인할 수 없어요. 다시 시도해 주세요.",
+    "sessionRetry": "다시 시도"
   },
   "backends": {
     "add": "백엔드 추가",

@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { CurrentUser } from '../../types';
+import type { SessionStatus } from '../../lib/session';
+import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { AppPage } from '@rexezuge/web';
 import { LandingView } from '../../views/LandingView';
@@ -13,7 +15,8 @@ import { Unauthorized } from '@rexezuge/web';
 
 interface SpaViewRouterProps {
   user: CurrentUser | null;
-  authorized: boolean | null;
+  sessionStatus: SessionStatus;
+  onRetrySession: () => void;
   showNotice: (kind: 'success' | 'error', message: string) => void;
   language: string;
   onLanguageChange: (lng: string) => void;
@@ -24,12 +27,62 @@ interface SpaViewRouterProps {
  * Route switch extracted from `SpaApp` so the shell stays a thin composition
  * root. Props are the already-composed hook slices; no data fetching here.
  */
-function SpaViewRouter({ user, authorized, showNotice, language, onLanguageChange, languageDisabled }: SpaViewRouterProps) {
+/**
+`VolumeView`'s tri-state: `null` while the session is unknown, which includes
+a failed `/user/me` — the volume still renders with public data.
+*/
+const VOLUME_AUTHORIZED: Readonly<Record<SessionStatus, boolean | null>> = {
+  loading: null,
+  error: null,
+  signedIn: true,
+  signedOut: false,
+};
+
+function SpaViewRouter({
+  user,
+  sessionStatus,
+  onRetrySession,
+  showNotice,
+  language,
+  onLanguageChange,
+  languageDisabled,
+}: SpaViewRouterProps) {
   const { t } = useTranslation();
+  const authorized = VOLUME_AUTHORIZED[sessionStatus];
   // Auth is still resolving — volume routes render speculatively with public
   // data, but owner-gated routes stay on a spinner to avoid flashing
   // Landing/Unauthorized to signed-in users.
-  if (authorized === null) {
+  // `/user/me` failed with something other than 401/403: we do not know who
+  // this is, so owner-gated routes offer a retry instead of the sign-in prompt
+  // — which would send a signed-in caller to Cloudflare Access for nothing.
+  if (sessionStatus === 'error') {
+    return (
+      <Routes>
+        <Route path="/:owner/:volume" element={<VolumeView authorized={authorized} showNotice={showNotice} />} />
+        <Route
+          path="*"
+          element={
+            <AppPage>
+              <Card>
+                <div role="alert">
+                  <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
+                    {t('errors.sessionLoadFailedTitle', 'Unable To Load Your Account')}
+                  </h1>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                    {t('errors.sessionLoadFailed', 'We Could Not Check Your Session. Please Try Again.')}
+                  </p>
+                  <Button variant="primary" className="mt-4" onClick={onRetrySession}>
+                    {t('errors.sessionRetry', 'Retry')}
+                  </Button>
+                </div>
+              </Card>
+            </AppPage>
+          }
+        />
+      </Routes>
+    );
+  }
+  if (sessionStatus === 'loading') {
     return (
       <Routes>
         <Route path="/:owner/:volume" element={<VolumeView authorized={authorized} showNotice={showNotice} />} />

@@ -218,7 +218,10 @@
     "failedToRunReplication": "Kan de synchronisatie niet starten.",
     "failedToDeleteReplication": "Kan de replicatie niet verwijderen.",
     "failedToResolveConflict": "Kan niet als opgelost markeren.",
-    "failedToLoadReplicationDecisions": "Kan de beslissingen niet laden."
+    "failedToLoadReplicationDecisions": "Kan de beslissingen niet laden.",
+    "sessionLoadFailedTitle": "Kan uw account niet laden",
+    "sessionLoadFailed": "We konden uw sessie niet controleren. Probeer het opnieuw.",
+    "sessionRetry": "Opnieuw proberen"
   },
   "backends": {
     "add": "Backend toevoegen",

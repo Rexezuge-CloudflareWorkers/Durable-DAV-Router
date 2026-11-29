@@ -218,7 +218,10 @@
     "failedToRunReplication": "執行同步失敗。",
     "failedToDeleteReplication": "移除複寫任務失敗。",
     "failedToResolveConflict": "標記為已解決失敗。",
-    "failedToLoadReplicationDecisions": "載入決策記錄失敗。"
+    "failedToLoadReplicationDecisions": "載入決策記錄失敗。",
+    "sessionLoadFailedTitle": "無法載入您的帳戶",
+    "sessionLoadFailed": "無法檢查您的工作階段，請重試。",
+    "sessionRetry": "重試"
   },
   "backends": {
     "add": "新增後端",

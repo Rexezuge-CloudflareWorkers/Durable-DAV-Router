@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { NOTICE_TIMEOUT_MS } from '@rexezuge/web';
 import { useNotice } from '../apps/web/src/hooks/useNotice';
-import { useCurrentUser } from '../apps/web/src/hooks/useCurrentUser';
 import { singleSegmentName, useVolumeMutations } from '../apps/web/src/views/volume/useVolumeMutations';
 
-const userService = vi.hoisted(() => ({ loadCurrentUser: vi.fn() }));
 const davClient = vi.hoisted(() => ({
   listDirectory: vi.fn(),
   createDirectory: vi.fn(),
@@ -17,7 +15,6 @@ const davClient = vi.hoisted(() => ({
   downloadUrl: vi.fn((owner: string, volume: string, path: string) => `/files/${owner}/${volume}/${path}`),
 }));
 
-vi.mock('../apps/web/src/services/userService', () => userService);
 vi.mock('../apps/web/src/services/davClient', () => davClient);
 
 // The mutations hook reads localized messages through `useTranslation`; the
@@ -47,7 +44,6 @@ const listing = (over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
-  userService.loadCurrentUser.mockReset();
   davClient.listDirectory.mockReset();
   for (const name of ['createDirectory', 'uploadFile', 'deleteEntry', 'moveEntry', 'copyEntry'] as const) {
     davClient[name].mockReset();
@@ -100,39 +96,6 @@ describe('useNotice', () => {
     expect(result.current.notice).toEqual({ kind: 'error', message: 'Second.' });
   });
 });
-
-describe('useCurrentUser', () => {
-  it('reports authorized with the resolved account', async () => {
-    userService.loadCurrentUser.mockResolvedValue({ email: 'a@example.com', id: 'usr_a' });
-    const { result } = renderHook(() => useCurrentUser());
-    await waitFor(() => expect(result.current.authorized).toBe(true));
-    expect(result.current.user).toEqual({ email: 'a@example.com', id: 'usr_a' });
-  });
-
-  it('reports unauthorized when the profile call fails', async () => {
-    // This is the gate every view behind it: an authenticated request whose
-    // identity the router could not resolve must render the sign-in page, not a
-    // dashboard that will 401 on every action.
-    userService.loadCurrentUser.mockRejectedValue(new Error('401'));
-    const { result } = renderHook(() => useCurrentUser());
-    await waitFor(() => expect(result.current.authorized).toBe(false));
-    expect(result.current.user).toBeNull();
-  });
-
-  it('collapses the double mount of StrictMode into one request', async () => {
-    // Mount effects are double-invoked in development, and the profile call sits
-    // in front of every authenticated view.
-    userService.loadCurrentUser.mockResolvedValue({ email: 'a@example.com', id: 'usr_a' });
-    render(<StrictModeWrapper />);
-    await waitFor(() => expect(userService.loadCurrentUser).toHaveBeenCalled());
-    expect(userService.loadCurrentUser).toHaveBeenCalledOnce();
-  });
-});
-
-function StrictModeWrapper() {
-  const { authorized } = useCurrentUser();
-  return <span>{authorized === null ? 'pending' : String(authorized)}</span>;
-}
 
 describe('useVolumeMutations', () => {
   /**

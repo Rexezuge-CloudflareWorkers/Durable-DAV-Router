@@ -218,7 +218,10 @@
     "failedToRunReplication": "Failed To Run Sync.",
     "failedToDeleteReplication": "Failed To Remove Replication.",
     "failedToResolveConflict": "Failed To Mark Resolved.",
-    "failedToLoadReplicationDecisions": "Failed To Load Decisions."
+    "failedToLoadReplicationDecisions": "Failed To Load Decisions.",
+    "sessionLoadFailedTitle": "Unable To Load Your Account",
+    "sessionLoadFailed": "We Could Not Check Your Session. Please Try Again.",
+    "sessionRetry": "Retry"
   },
   "backends": {
     "add": "Add Backend",

@@ -218,7 +218,10 @@
     "failedToRunReplication": "Falha ao iniciar a sincronização.",
     "failedToDeleteReplication": "Falha ao remover a replicação.",
     "failedToResolveConflict": "Falha ao marcar como resolvido.",
-    "failedToLoadReplicationDecisions": "Falha ao carregar as decisões."
+    "failedToLoadReplicationDecisions": "Falha ao carregar as decisões.",
+    "sessionLoadFailedTitle": "Não foi possível carregar sua conta",
+    "sessionLoadFailed": "Não conseguimos verificar sua sessão. Tente novamente.",
+    "sessionRetry": "Tentar novamente"
   },
   "backends": {
     "add": "Adicionar backend",

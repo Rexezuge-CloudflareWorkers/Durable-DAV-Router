@@ -1,15 +1,23 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Header } from './components/layout/Header';
 import { SpaViewRouter } from './components/layout/SpaViewRouter';
 import { useNotice } from './hooks/useNotice';
-import { useCurrentUser } from './hooks/useCurrentUser';
 import { useSpaLanguage } from './hooks/useSpaLanguage';
-import { NoticeBar } from '@rexezuge/web';
+import { resolveSessionStatus } from './lib/session';
+import { currentUserClient } from './services/userService';
+import type { CurrentUser } from './types';
+import { NoticeBar, useCurrentUser } from '@rexezuge/web';
 
 export default function SpaApp() {
   const { t } = useTranslation();
   const { notice, showNotice } = useNotice();
-  const { user, setUser, authorized } = useCurrentUser();
+  const session = useCurrentUser<CurrentUser>(currentUserClient);
+  // A language change patches the loaded account rather than re-fetching it, so
+  // the shell does not flash its spinner.
+  const [updatedUser, setUser] = useState<CurrentUser | null>(null);
+  const user = updatedUser ?? session.user;
+  const sessionStatus = resolveSessionStatus({ hasUser: user !== null, loading: session.loading, error: session.error });
   const { language, languageStatus, languagePending, handleLanguageChange } = useSpaLanguage({
     user,
     showNotice,
@@ -23,7 +31,8 @@ export default function SpaApp() {
 
       <SpaViewRouter
         user={user}
-        authorized={authorized}
+        sessionStatus={sessionStatus}
+        onRetrySession={session.reload}
         showNotice={showNotice}
         language={languageStatus === 'error' ? 'unknown' : language}
         onLanguageChange={handleLanguageChange}
