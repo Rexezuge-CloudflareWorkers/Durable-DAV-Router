@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@durable-dav-router/shared": "workspace:*",
-    "@rexezuge/runtime": "^1.9.4"
+    "@rexezuge/runtime": "catalog:"
   },
   "devDependencies": {
     "@types/node": "26.6.10",
