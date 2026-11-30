@@ -25,6 +25,9 @@ interface ServiceEnv {
   DEMO_USER_EMAIL?: string;
   TEAM_DOMAIN?: string;
   POLICY_AUD?: string;
+  // The router's own public origin (`https://router.example.com`). Sent as `Origin` on server-side `/user/*`
+  // mutations to a backend, whose ALLOWED_ORIGINS must list it.
+  SITE_URL?: string;
   // Backend registry
   // Gates private/loopback `baseUrl` origins. Tri-state at the read site: unset
   // means "follow the environment", so it is not a boolean.

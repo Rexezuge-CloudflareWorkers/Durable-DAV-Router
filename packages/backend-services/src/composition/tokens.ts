@@ -1,7 +1,6 @@
 import type { RouterBackendDAO, UserDAO, UserEmailDAO } from '@durable-dav-router/backend-data/dao';
 import type { Token } from '@rexezuge/runtime';
 import type { KvCache } from '@rexezuge/runtime';
-import type { AccessAuthService } from '../auth/AccessAuthService';
 import type { UserIdentityService } from '../identity/UserIdentityService';
 import type { UserService } from '../user/UserService';
 import type { BackendService } from '../router/BackendService';
@@ -17,7 +16,6 @@ const Tokens = {
   UserDAO: Symbol('UserDAO') as Token<() => Promise<UserDAO>>,
   UserEmailDAO: Symbol('UserEmailDAO') as Token<() => Promise<UserEmailDAO>>,
   RouterBackendDAO: Symbol('RouterBackendDAO') as Token<() => Promise<RouterBackendDAO>>,
-  AccessAuthService: Symbol('AccessAuthService') as Token<AccessAuthService>,
   // One memoized address→account resolver per request scope, so the auth
   // middleware and every route that reads the caller's backends share a single
   // registry lookup.

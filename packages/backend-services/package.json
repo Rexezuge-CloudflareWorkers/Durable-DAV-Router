@@ -6,16 +6,12 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./auth": "./src/auth/index.ts",
-    "./auth/*": "./src/auth/*.ts",
     "./identity": "./src/identity/index.ts",
     "./identity/*": "./src/identity/*.ts",
     "./user": "./src/user/index.ts",
     "./user/*": "./src/user/*.ts",
     "./composition": "./src/composition/index.ts",
     "./composition/*": "./src/composition/*.ts",
-    "./errors": "./src/errors/index.ts",
-    "./errors/*": "./src/errors/*.ts",
     "./router": "./src/router/index.ts",
     "./router/*": "./src/router/*.ts"
   },
@@ -29,11 +25,9 @@
     "@rexezuge/d1": "catalog:",
     "@rexezuge/errors": "catalog:",
     "@rexezuge/http": "catalog:",
-    "@rexezuge/i18n": "catalog:",
     "@rexezuge/identity": "catalog:",
     "@rexezuge/runtime": "catalog:",
-    "@rexezuge/shared": "catalog:",
-    "jose": "6.2.18"
+    "@rexezuge/shared": "catalog:"
   },
   "devDependencies": {
     "@types/node": "26.6.10",

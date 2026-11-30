@@ -13,7 +13,11 @@
  * `User-Agent`, while the browser plane pins the router's marker so a backend can
  * still tell a proxied request from a direct one.
  */
+import { AppConfiguration } from '@durable-dav-router/backend-runtime/config';
+import { createLogger } from '@rexezuge/runtime';
 import { BODYLESS_METHODS, fetchWithTimeout, filterProxiedResponseHeaders, safeUrl } from './BackendProxyService';
+
+const logger = createLogger('BackendProxy', 'Rexezuge-CloudflareWorkers/Durable-DAV-Router');
 
 /**
 Marks a proxied request as router-originated in backend logs.
@@ -44,6 +48,37 @@ function forwardAuthHeaders(request: Request): Headers {
   const cookie = request.headers.get('Cookie');
   if (cookie) out.set('Cookie', cookie);
   return out;
+}
+
+/**
+Methods a backend's origin guard lets through without an `Origin` (RFC 9110 safe methods).
+*/
+const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * The router's own public origin, for the `Origin` header of a server-side call to a backend.
+ *
+ * Operator configuration first (`SITE_URL`), then the origin of the request URL the worker was reached on (the Pages
+ * proxy forwards the public URL, so that is the origin users see). **Never** a client-supplied `Origin`/`Referer`:
+ * those are request data, and echoing one to a backend would let any caller choose the origin the backend trusts.
+ * A backend must list this origin in its `ALLOWED_ORIGINS` for `/user/*` mutations to be accepted.
+ */
+function routerOriginFor(env: unknown, request: Request): string {
+  return AppConfiguration.fromEnv(env).getSiteOrigin() ?? new URL(request.url).origin;
+}
+
+/**
+ * Stamp the router's own origin on a server-side call that mutates a backend's `/user/*`.
+ *
+ * Durable-DAV rejects a `/user/*` mutation that carries neither `Origin` nor `Referer`, and one from an origin it
+ * does not list. Safe methods carry neither (nothing to guard), and any inherited `Referer` is dropped so the only
+ * origin the backend ever sees is the router's.
+ */
+function withRouterOrigin(headers: Headers, method: string, origin: string): Headers {
+  headers.delete('Origin');
+  headers.delete('Referer');
+  if (!SAFE_METHODS.has(method.toUpperCase())) headers.set('Origin', origin);
+  return headers;
 }
 
 /**
@@ -111,7 +146,7 @@ async function forwardDavRequest(request: Request, target: string, headers: Head
     // produces.
     const isTimeout = isTimeoutError(error);
     const url = safeUrl(target);
-    console.warn(
+    logger.warn(
       `backend ${url.origin} ${isTimeout ? `timed out after ${timeoutMs}ms` : 'unreachable'} for ${request.method} ${url.pathname}: ${
         error instanceof Error ? error.message : String(error)
       }`,
@@ -121,4 +156,4 @@ async function forwardDavRequest(request: Request, target: string, headers: Head
   return new Response(upstream.body, { status: upstream.status, headers: filterProxiedResponseHeaders(upstream.headers) });
 }
 
-export { forwardDavRequest, forwardAuthHeaders, markAsRouterRequest, isTimeoutError, ROUTER_USER_AGENT };
+export { forwardDavRequest, forwardAuthHeaders, markAsRouterRequest, isTimeoutError, routerOriginFor, withRouterOrigin, ROUTER_USER_AGENT };

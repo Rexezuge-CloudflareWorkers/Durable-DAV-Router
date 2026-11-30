@@ -4,6 +4,7 @@ import type { D1Queryable } from '@rexezuge/d1';
 import { isMissingSchemaError } from '@rexezuge/d1';
 import { BadRequestError, ConflictError, DatabaseError, ForbiddenError, NotFoundError } from '@rexezuge/errors';
 import { AppConfiguration } from '@durable-dav-router/backend-runtime/config';
+import { createLogger } from '@rexezuge/runtime';
 import { TimestampUtil, UUIDUtil } from '@rexezuge/shared';
 import { isPrivateOrInternalHost, MAX_REMOTE_URL_LENGTH } from '@rexezuge/shared';
 import type { AccountIdentity } from '../identity/UserIdentityService';
@@ -19,6 +20,8 @@ interface BackendServiceDeps {
   backendDAO?: () => Promise<RouterBackendDAO>;
   config?: AppConfiguration;
 }
+
+const logger = createLogger('BackendService', 'Rexezuge-CloudflareWorkers/Durable-DAV-Router');
 
 const SLUG_MAX_LENGTH = 64;
 const DISPLAY_NAME_MAX_LENGTH = 100;
@@ -48,6 +51,13 @@ function normalizeDisplayName(raw: unknown): string | null {
   if (typeof raw !== 'string') throw new BadRequestError('displayName must be a string or null');
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed.slice(0, DISPLAY_NAME_MAX_LENGTH) : null;
+}
+
+/**
+Whether a canonical `URL#hostname` is an IP literal: a dotted quad, or anything IPv6 (its brackets survive in `hostname`).
+*/
+function isIpLiteralHost(hostname: string): boolean {
+  return hostname.startsWith('[') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
 }
 
 /**
@@ -92,6 +102,13 @@ function normalizeBaseUrl(raw: unknown, allowPrivateHosts = false): string {
   const isLocalDev = isPrivateOrInternalHost(url.hostname);
   if (isLocalDev && !allowPrivateHosts) {
     throw new BadRequestError('baseUrl must not target a private, loopback, or link-local address');
+  }
+  // A literal address is refused outright when private hosts are not opted into. `new URL` has already
+  // canonicalized every numeric spelling (`2130706433`, `0x7f.1`) to a dotted quad, so the shapes below are
+  // all there is. A public IP literal cannot present a certificate for a name, and the private-range
+  // tables are then the only thing standing between it and an address that moves between ranges.
+  if (!allowPrivateHosts && isIpLiteralHost(url.hostname)) {
+    throw new BadRequestError('baseUrl must use a DNS name, not an IP address');
   }
   // Plaintext to a public origin would put bucket credentials on the wire.
   // A private host is only reachable from inside the deployment, so requiring
@@ -330,7 +347,7 @@ class BackendService {
     if (!row) return;
     const now = TimestampUtil.getCurrentUnixTimestampInSeconds();
     await dao.update(row.id, { now, lastSeenAt: now, lastStatus: status }).catch((error: unknown) => {
-      console.warn(`recordProbe failed for backend ${slug}: ${error instanceof Error ? error.message : String(error)}`);
+      logger.warn(`recordProbe failed for backend ${slug}: ${error instanceof Error ? error.message : String(error)}`);
     });
   }
 
@@ -346,7 +363,7 @@ class BackendService {
     await dao
       .update(row.id, { now: TimestampUtil.getCurrentUnixTimestampInSeconds(), backendUsername: normalized })
       .catch((error: unknown) => {
-        console.warn(`recordBackendUsername failed for backend ${slug}: ${error instanceof Error ? error.message : String(error)}`);
+        logger.warn(`recordBackendUsername failed for backend ${slug}: ${error instanceof Error ? error.message : String(error)}`);
       });
   }
 

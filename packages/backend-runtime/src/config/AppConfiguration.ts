@@ -105,6 +105,24 @@ function optionalBoolean(env: unknown, key: string): boolean | null {
  * error taxonomy the sections read through. Everything else below is this
  * repo's, composed from its own sections.
  */
+/**
+ * `SITE_URL` as an exact origin, or `null`. https only, except loopback http for `wrangler dev`; a path, query,
+ * fragment or userinfo means the value is not an origin and is refused rather than trimmed.
+ */
+function parseSiteOrigin(raw: string): string | null {
+  const candidate = raw.trim().replace(/\/+$/, '');
+  if (candidate === '') return null;
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return null;
+  }
+  const loopback = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) return null;
+  return url.origin === candidate ? url.origin : null;
+}
+
 class AppConfiguration {
   private readonly router: RouterLimits;
   private readonly auth: AuthConfig;
@@ -189,6 +207,16 @@ class AppConfiguration {
   }
 
   /**
+   * The router's own public origin, from `SITE_URL`, or `null` when unset or not a bare http(s) origin.
+   *
+   * This is operator configuration, never request data: it is what the router tells a backend it is
+   * (`Origin` on its server-side `/user/*` mutations), so it must not be derivable from a client's `Host`.
+   */
+  public getSiteOrigin(): string | null {
+    return parseSiteOrigin(EnvParser.string(this.env, 'SITE_URL', ''));
+  }
+
+  /**
    * Fail-fast misconfiguration report. Returns human-readable warnings for
    * unsafe or malformed configuration; empty means clean.
    *
@@ -225,6 +253,10 @@ class AppConfiguration {
     const teamDomain = this.getTeamDomain();
     if (teamDomain !== null && !isParsableTeamDomain(teamDomain)) {
       warnings.push(`Invalid configuration: TEAM_DOMAIN must be a hostname (got ${JSON.stringify(teamDomain)})`);
+    }
+    const siteUrl = EnvParser.string(this.env, 'SITE_URL', '').trim();
+    if (siteUrl !== '' && parseSiteOrigin(siteUrl) === null) {
+      warnings.push('Invalid configuration: SITE_URL must be an https origin (http only for loopback); it is ignored until fixed.');
     }
     const policyAud = this.getPolicyAud();
     if (policyAud !== null && policyAud.includes(',')) {

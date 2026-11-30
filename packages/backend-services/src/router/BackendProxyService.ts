@@ -147,7 +147,10 @@ async function fetchWithTimeout(input: RequestInfo, init: RequestInit, timeoutMs
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    // `redirect: 'manual'` is forced after the spread, not defaulted: a backend is a user-registered origin, so a
+    // 3xx must never be followed to another host (with the caller's credentials attached) by whichever call site
+    // forgot to ask. The redirect is relayed to the client as-is, which decides for itself.
+    return await fetch(input, { ...init, redirect: 'manual', signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }

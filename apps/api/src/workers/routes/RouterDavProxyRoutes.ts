@@ -4,9 +4,9 @@ import type { BackendService, CachedRoute } from '@durable-dav-router/backend-se
 import type { KvCache } from '@rexezuge/runtime';
 import { DatabaseError } from '@rexezuge/errors';
 import { SUPPORT_METHODS, applyCors } from '@durable-dav-router/webdav';
-import { BaseRoute, handleRoute } from '@/endpoints/IBaseRoute';
+import { getScope } from '@/middleware';
 import { resolveBackendService, resolveKvCache } from './scopeAccess';
-import type { RouteContext, RouterEnv } from '@/requestContext';
+import type { RouterContext, RouterEnv } from '@/requestContext';
 import { runInBackground } from './routeCacheReconcile';
 import type { ProxyContext, StaleRoute } from './routeCacheReconcile';
 import { decideOwnerRoute } from './ownerRoute';
@@ -85,12 +85,12 @@ async function readCachedRoute(kv: KvCache | null, owner: string, volume: string
   }
 }
 
-const handleProxy = handleRoute(async (c: RouteContext, owner: string, volume: string, inner: string, trailingSlash: boolean) => {
+async function handleProxy(c: RouterContext, owner: string, volume: string, inner: string, trailingSlash: boolean): Promise<Response> {
   const method = c.req.raw.method;
   if (!SUPPORT_METHODS.includes(method)) {
     return applyCors(new Response('Method Not Allowed', { status: 405, headers: { Allow: SUPPORT_METHODS.join(', ') } }), c.req.raw);
   }
-  const scope = BaseRoute.getScope(c);
+  const scope = getScope(c);
   const kv = resolveKvCache(scope);
   const service = resolveBackendService(scope);
   const explicit = explicitBackendSlug(c.req.raw);
@@ -201,7 +201,7 @@ const handleProxy = handleRoute(async (c: RouteContext, owner: string, volume: s
       return res;
     }
   }
-});
+}
 
 /**
 Read the backend selector: query string first, then `X-Backend`.
@@ -219,7 +219,7 @@ function explicitBackendSlug(request: Request): string | null {
 }
 
 async function forwardTo(
-  c: RouteContext,
+  c: RouterContext,
   backend: { base_url: string },
   owner: string,
   volume: string,
@@ -243,7 +243,7 @@ async function forwardTo(
 
 // Volume-existence mutations change future probe outcomes, so the cached
 // owner must go. Inner-file writes never change ownership → no invalidation.
-function trackVolumeMutation(c: RouteContext, kv: KvCache | null, owner: string, volume: string, inner: string, status: number): void {
+function trackVolumeMutation(c: RouterContext, kv: KvCache | null, owner: string, volume: string, inner: string, status: number): void {
   if (status < 200 || status >= 300) return;
   const method = c.req.raw.method;
   if (inner === '' && ['MKCOL', 'DELETE', 'MOVE'].includes(method)) {
@@ -270,7 +270,7 @@ function trackVolumeMutation(c: RouteContext, kv: KvCache | null, owner: string,
 }
 
 function registerRouterDavProxyRoutes(app: App): void {
-  const methods = [...SUPPORT_METHODS] as never[];
+  const methods = [...SUPPORT_METHODS];
   app.on(methods, '/:owner/:volume/*', async (c) =>
     handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', innerPathOf(c.req.url), endsWithSlash(c.req.url)),
   );
@@ -283,8 +283,8 @@ function registerRouterDavProxyRoutes(app: App): void {
   // distinction to tell "wrong verb" from "no such bucket".
   const methodNotAllowed = (c: { req: { raw: Request } }): Response =>
     applyCors(new Response('Method Not Allowed', { status: 405, headers: { Allow: SUPPORT_METHODS.join(', ') } }), c.req.raw);
-  app.all('/:owner/:volume', methodNotAllowed as never);
-  app.all('/:owner/:volume/*', methodNotAllowed as never);
+  app.all('/:owner/:volume', methodNotAllowed);
+  app.all('/:owner/:volume/*', methodNotAllowed);
 }
 
 /**
