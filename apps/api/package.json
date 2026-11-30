@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@durable-dav-router/contracts": "workspace:*",
     "@durable-dav-router/backend-runtime": "workspace:*",
     "@durable-dav-router/backend-services": "workspace:*",
     "@durable-dav-router/shared": "workspace:*",

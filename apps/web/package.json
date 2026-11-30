@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@durable-dav-router/contracts": "workspace:*",
     "@rexezuge/errors": "catalog:",
     "@rexezuge/shared": "catalog:",
     "@rexezuge/web": "catalog:",

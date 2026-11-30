@@ -1,0 +1,4 @@
+{
+  "extends": "@rexezuge/tooling/tsconfig/web.json",
+  "include": ["src/**/*.ts"]
+}

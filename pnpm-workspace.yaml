@@ -12,6 +12,18 @@ allowBuilds:
   workerd: true
 minimumReleaseAgeExclude:
   - '@cloudflare/workers-types@5.20260915.1'
+  - '@rexezuge/cli@1.21.0'
+  - '@rexezuge/contracts@1.21.0'
+  - '@rexezuge/d1@1.21.0'
+  - '@rexezuge/errors@1.21.0'
+  - '@rexezuge/http@1.21.0'
+  - '@rexezuge/i18n@1.21.0'
+  - '@rexezuge/identity@1.21.0'
+  - '@rexezuge/runtime@1.21.0'
+  - '@rexezuge/shared@1.21.0'
+  - '@rexezuge/testing@1.21.0'
+  - '@rexezuge/tooling@1.21.0'
+  - '@rexezuge/web@1.21.0'
 
 # pnpm 11 reads settings from this file, not `.npmrc`, so the
 # `minimum-release-age=0` in `.npmrc` is doing nothing and pnpm's 24-hour
@@ -21,12 +33,15 @@ minimumReleaseAgeExclude:
 # supply-chain policy decision and not one this change should make silently.
 
 catalog:
-  '@rexezuge/d1': 1.9.4
-  '@rexezuge/errors': 1.9.4
-  '@rexezuge/http': 1.9.4
-  '@rexezuge/i18n': 1.9.4
-  '@rexezuge/identity': 1.9.4
-  '@rexezuge/runtime': 1.9.4
-  '@rexezuge/shared': 1.9.4
-  '@rexezuge/tooling': 1.9.4
-  '@rexezuge/web': 1.9.4
+  '@rexezuge/cli': 1.21.0
+  '@rexezuge/contracts': 1.21.0
+  '@rexezuge/d1': 1.21.0
+  '@rexezuge/errors': 1.21.0
+  '@rexezuge/http': 1.21.0
+  '@rexezuge/i18n': 1.21.0
+  '@rexezuge/identity': 1.21.0
+  '@rexezuge/runtime': 1.21.0
+  '@rexezuge/shared': 1.21.0
+  '@rexezuge/testing': 1.21.0
+  '@rexezuge/tooling': 1.21.0
+  '@rexezuge/web': 1.21.0
