@@ -23,7 +23,7 @@ vi.mock('../apps/web/src/services/davClient', () => davClient);
 vi.mock('react-i18next', () => ({
   // `initReactI18next` is imported by the real `i18n.ts`, which several components
   // pull in transitively; it is named here so the import resolves.
-  initReactI18next: { type: '3rdParty', init: () => undefined },
+  initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
     t: (key: string, fallback?: string, vars?: Record<string, string | number>) => {
       let text = fallback ?? key;
@@ -59,9 +59,9 @@ afterEach(() => {
 });
 
 /**
- * `useNotice` owns a timer, and a leak here is a notice that never clears on a
- * page that has already navigated away.
- */
+`useNotice` owns a timer, and a leak here is a notice that never clears on a
+page that has already navigated away.
+*/
 describe('useNotice', () => {
   it('shows a notice and clears it on the timer', async () => {
     vi.useFakeTimers();
@@ -99,17 +99,24 @@ describe('useNotice', () => {
 
 describe('useVolumeMutations', () => {
   /**
-   * Render the hook with named arguments, letting a test override any of them.
-   *
-   * Merged rather than spread as trailing arguments: `useVolumeMutations` takes
-   * six positional parameters, so an appended `props` object would have been a
-   * seventh argument the hook ignores — and the test would pass against a path
-   * it never asked for.
-   */
+  Render the hook with named arguments, letting a test override any of them.
+  
+  Merged rather than spread as trailing arguments: `useVolumeMutations` takes
+  six positional parameters, so an appended `props` object would have been a
+  seventh argument the hook ignores — and the test would pass against a path
+  it never asked for.
+  */
   const setup = (over: { path?: string; owner?: string; volume?: string; backend?: string | null } = {}) => {
     const showNotice = vi.fn();
     const refresh = vi.fn();
-    const args: { owner: string; volume: string; path: string; showNotice: typeof showNotice; refresh: typeof refresh; backend: string | null } = {
+    const args: {
+      owner: string;
+      volume: string;
+      path: string;
+      showNotice: typeof showNotice;
+      refresh: typeof refresh;
+      backend: string | null;
+    } = {
       owner: 'alice',
       volume: 'photos',
       path: '',
@@ -130,7 +137,7 @@ describe('useVolumeMutations', () => {
       result.current.setMkdirName(' '.repeat(3));
     });
     await act(async () => {
-      await result.current.doMkdir({ preventDefault: () => undefined } as never);
+      await result.current.doMkdir({ preventDefault: () => {} } as never);
     });
     expect(davClient.createDirectory).not.toHaveBeenCalled();
     expect(showNotice).toHaveBeenCalledWith('error', 'Enter A Single Folder Name.');
@@ -144,7 +151,7 @@ describe('useVolumeMutations', () => {
       result.current.setMkdirName('a/b');
     });
     await act(async () => {
-      await result.current.doMkdir({ preventDefault: () => undefined } as never);
+      await result.current.doMkdir({ preventDefault: () => {} } as never);
     });
     expect(davClient.createDirectory).not.toHaveBeenCalled();
     expect(showNotice).toHaveBeenCalledWith('error', 'Enter A Single Folder Name.');
@@ -156,7 +163,7 @@ describe('useVolumeMutations', () => {
       result.current.setMkdirName('sub');
     });
     await act(async () => {
-      await result.current.doMkdir({ preventDefault: () => undefined } as never);
+      await result.current.doMkdir({ preventDefault: () => {} } as never);
     });
     expect(davClient.createDirectory).toHaveBeenCalledWith('alice', 'photos', 'docs/sub', 'office');
     expect(showNotice).toHaveBeenCalledWith('success', 'Folder Created.');
@@ -170,7 +177,7 @@ describe('useVolumeMutations', () => {
       result.current.setMkdirName('sub');
     });
     await act(async () => {
-      await result.current.doMkdir({ preventDefault: () => undefined } as never);
+      await result.current.doMkdir({ preventDefault: () => {} } as never);
     });
     expect(showNotice).toHaveBeenCalledWith('error', 'Failed To Create Folder.');
     // `busy` must be clear, or every button in the browser is disabled until reload.
@@ -238,7 +245,7 @@ describe('useVolumeMutations', () => {
       result.current.setRenameValue('a.txt');
     });
     await act(async () => {
-      await result.current.doRename({ preventDefault: () => undefined } as never);
+      await result.current.doRename({ preventDefault: () => {} } as never);
     });
     expect(davClient.moveEntry).not.toHaveBeenCalled();
     expect(showNotice).not.toHaveBeenCalled();
@@ -267,7 +274,10 @@ describe('useVolumeMutations', () => {
   });
 
   it('previews a small text file inline', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('hello', { headers: { 'Content-Type': 'text/plain' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('hello', { headers: { 'Content-Type': 'text/plain' } })),
+    );
     const { result } = setup();
     await act(async () => {
       await result.current.openPreview({ path: 'a.txt', isCollection: false, name: 'a.txt' } as never, vi.fn());
@@ -278,7 +288,10 @@ describe('useVolumeMutations', () => {
   it('falls back to a new tab for a file too large to read', async () => {
     const open = vi.fn();
     vi.stubGlobal('open', open);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(2_000_000), { headers: { 'Content-Type': 'image/png' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(2_000_000), { headers: { 'Content-Type': 'image/png' } })),
+    );
     const { result } = setup();
     await act(async () => {
       await result.current.openPreview({ path: 'big.png', isCollection: false, name: 'big.png' } as never, vi.fn());
@@ -292,7 +305,10 @@ describe('useVolumeMutations', () => {
     // that succeeds beats a preview they then dismiss.
     const open = vi.fn();
     vi.stubGlobal('open', open);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 403 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('nope', { status: 403 })),
+    );
     const { result } = setup();
     await act(async () => {
       await result.current.openPreview({ path: 'a.txt', isCollection: false, name: 'a.txt' } as never, vi.fn());

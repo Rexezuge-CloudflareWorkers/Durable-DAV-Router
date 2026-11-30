@@ -95,12 +95,4 @@ function hasNextPage(page: number, pageCount: number): boolean {
   return page < pageCount;
 }
 
-export {
-  PAGE_SIZE_OPTIONS,
-  clampPage,
-  clampPageSize,
-  hasNextPage,
-  pageCountFor,
-  readStoredPageSize,
-  storePageSize,
-};
+export { PAGE_SIZE_OPTIONS, clampPage, clampPageSize, hasNextPage, pageCountFor, readStoredPageSize, storePageSize };

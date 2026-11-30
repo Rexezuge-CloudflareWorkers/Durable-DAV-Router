@@ -28,19 +28,19 @@ function flatten(node: Record<string, unknown>, prefix = '', out: [string, unkno
 }
 
 /**
- * Web locale key coverage, in both directions.
- *
- * `validate_locales.mjs` compared every bundle against `en`, which answers "are
- * the translations consistent?" and never "do the keys exist?" — so a `t('…')`
- * naming a key absent from `en` passed every check and silently rendered
- * i18next's own fallback. Every such call site passes an English default as its
- * second argument, which is precisely why it is invisible: the UI looks correct,
- * in English, forever, and the only evidence is that a translator opens the
- * bundle and finds nothing there.
- *
- * A key in the bundle with no caller is the mirror problem — a translation that
- * looks maintained but is unreachable, so a fix to it can never ship.
- */
+Web locale key coverage, in both directions.
+
+`validate_locales.mjs` compared every bundle against `en`, which answers "are
+the translations consistent?" and never "do the keys exist?" — so a `t('…')`
+naming a key absent from `en` passed every check and silently rendered
+i18next's own fallback. Every such call site passes an English default as its
+second argument, which is precisely why it is invisible: the UI looks correct,
+in English, forever, and the only evidence is that a translator opens the
+bundle and finds nothing there.
+
+A key in the bundle with no caller is the mirror problem — a translation that
+looks maintained but is unreachable, so a fix to it can never ship.
+*/
 describe('web locale key coverage', () => {
   const WEB_SRC = path.join(import.meta.dirname, '..', 'apps', 'web', 'src');
 
@@ -78,18 +78,23 @@ describe('web locale key coverage', () => {
     expect(tags).toContain('en');
     for (const tag of tags) {
       const other = JSON.parse(readFileSync(path.join(localesDir, tag, 'translation.json'), 'utf8')) as Record<string, unknown>;
-      expect({ tag, keys: flatten(other).map(([key]) => key).sort() }).toEqual({ tag, keys: [...bundleKeys].sort() });
+      expect({
+        tag,
+        keys: flatten(other)
+          .map(([key]) => key)
+          .sort(),
+      }).toEqual({ tag, keys: [...bundleKeys].sort() });
     }
   });
 });
 
 /**
- * Every language the selector offers must carry a real catalog. The selector
- * takes its list from the kit, so a missing directory is not a silent English
- * fallback in production — `loadLanguage` throws and the language card reports
- * the failure. These assertions keep the 12 bundles honest in the unit suite
- * as well as in `validate:locales`.
- */
+Every language the selector offers must carry a real catalog. The selector
+takes its list from the kit, so a missing directory is not a silent English
+fallback in production — `loadLanguage` throws and the language card reports
+the failure. These assertions keep the 12 bundles honest in the unit suite
+as well as in `validate:locales`.
+*/
 describe('web locale bundles', () => {
   const WEB_SRC = path.join(import.meta.dirname, '..', 'apps', 'web', 'src');
   const localesDir = path.join(WEB_SRC, 'locales');
@@ -123,7 +128,10 @@ describe('web locale bundles', () => {
     for (const tag of tags) {
       if (tag === 'en') continue;
       const entries = read(tag);
-      expect(entries.map(([key]) => key), tag).toEqual(en.map(([key]) => key));
+      expect(
+        entries.map(([key]) => key),
+        tag,
+      ).toEqual(en.map(([key]) => key));
       for (const [key, value] of entries) {
         const expected = en.find(([enKey]) => enKey === key)?.[1];
         expect(typeof value, `${tag}:${key}`).toBe('string');

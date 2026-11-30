@@ -2,7 +2,7 @@ import { AbstractEntrypointWorker, createLogger } from '@rexezuge/runtime';
 import { isD1DailyLimitError } from '@rexezuge/d1';
 import { DEFAULT_ALLOWED_METHODS } from '@rexezuge/http';
 import { createApiApp } from '@rexezuge/http/hono';
-import type { ApiApp as KitApiApp } from '@rexezuge/http/hono';
+import type { ApiApp as KitApiApp, RawRoutes } from '@rexezuge/http/hono';
 import { AppConfiguration } from '@durable-dav-router/backend-runtime/config';
 import { AmbiguousBackendError } from '@durable-dav-router/backend-services/router';
 import { SUPPORT_METHODS, applyCors } from '@durable-dav-router/webdav';
@@ -89,7 +89,10 @@ class DurableDavRouterWorker extends AbstractEntrypointWorker {
         '/docs': userAuthentication(),
         '/openapi.json': userAuthentication(),
       },
-      routes: (_app, { hono: routes, registerContract }) => {
+      routes: (_app, raw) => {
+        type Register = RawRoutes<Env, RouterVariables>['registerContract'];
+        const routes = raw.hono;
+        const registerContract: Register = (contract, handlers) => raw.registerContract(contract, handlers);
         routes.get('/health', (c) => c.json({ ok: true, service: 'durable-dav-router' }));
 
         // Web SPA shell (the Vite build embeds `apps/web/dist/index.html` into `apps/api/src/generated/spa-shell.ts`). No

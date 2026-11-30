@@ -2,17 +2,9 @@
   "extends": "@rexezuge/tooling/tsconfig/web.json",
   "compilerOptions": {
     "paths": {
-      "@durable-dav-router/contracts": [
-        "../../packages/contracts/src"
-      ]
+      "@durable-dav-router/contracts": ["../../packages/contracts/src"]
     }
   },
-  "include": [
-    "../../worker-configuration.d.ts",
-    "src/**/*.ts",
-    "src/**/*.tsx"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["../../worker-configuration.d.ts", "src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
 }

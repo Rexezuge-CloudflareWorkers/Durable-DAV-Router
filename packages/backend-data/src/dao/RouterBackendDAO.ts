@@ -7,12 +7,12 @@ export interface RouterBackendRow {
   id: string;
   owner_email: string;
   /**
-   * Account key (migration 0004+). The ownership identity: `owner_email` is the
-   * account's frozen anchor, kept only to satisfy the foreign key into
-   * `users(email)`. NULL only on rows written before 0004 — the backfill covers
-   * every existing row, so this is NULL only on a database that has not run the
-   * migration.
-   */
+  Account key (migration 0004+). The ownership identity: `owner_email` is the
+  account's frozen anchor, kept only to satisfy the foreign key into
+  `users(email)`. NULL only on rows written before 0004 — the backfill covers
+  every existing row, so this is NULL only on a database that has not run the
+  migration.
+  */
   owner_user_id?: string | null;
   slug: string;
   slug_ci: string;
@@ -25,22 +25,22 @@ export interface RouterBackendRow {
   backend_username: string | null;
   backend_username_ci: string | null;
   /**
-   * The slug of the live backend this one mirrors (0005+). NULL means this is
-   * itself a live backend. Optional because rows written before 0005 have no
-   * value for the column; the migration backfills nothing on purpose — every
-   * pre-existing backend was live.
-   */
+  The slug of the live backend this one mirrors (0005+). NULL means this is
+  itself a live backend. Optional because rows written before 0005 have no
+  value for the column; the migration backfills nothing on purpose — every
+  pre-existing backend was live.
+  */
   replica_of_slug?: string | null;
 }
 
 /**
- * Who owns a backend.
- *
- * `userId` is the identity. `anchorEmail` is the account's frozen anchor — the
- * value `owner_email` must hold for `router_backends`' foreign key into
- * `users(email)` to resolve, and therefore what a row written before migration
- * 0004 carries.
- */
+Who owns a backend.
+
+`userId` is the identity. `anchorEmail` is the account's frozen anchor — the
+value `owner_email` must hold for `router_backends`' foreign key into
+`users(email)` to resolve, and therefore what a row written before migration
+0004 carries.
+*/
 export interface BackendOwner {
   userId: string;
   anchorEmail: string;
@@ -72,23 +72,28 @@ class RouterBackendDAO extends BaseDAO {
     // foreign key into `users(email)` (exact-match, and that column is BINARY)
     // and part of the `(owner_email, slug_ci)` uniqueness constraint, so an
     // un-normalized write is an FK violation rather than a helpful duplicate.
-    await this.run('INSERT INTO router_backends (id, owner_email, owner_user_id, slug, slug_ci, base_url, display_name, replica_of_slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [input.id,
-            input.owner.anchorEmail.toLowerCase(),
-            input.owner.userId,
-            input.slug,
-            input.slug.toLowerCase(),
-            input.baseUrl,
-            input.displayName,
-            input.replicaOf,
-            input.now,
-            input.now,]);
+    await this.run(
+      'INSERT INTO router_backends (id, owner_email, owner_user_id, slug, slug_ci, base_url, display_name, replica_of_slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        input.id,
+        input.owner.anchorEmail.toLowerCase(),
+        input.owner.userId,
+        input.slug,
+        input.slug.toLowerCase(),
+        input.baseUrl,
+        input.displayName,
+        input.replicaOf,
+        input.now,
+        input.now,
+      ],
+    );
   }
 
   /**
-   * Outcome of an atomic create. `ok` means the row was inserted; the other two
-   * name the constraint that rejected it, so the service can raise a precise
-   * error instead of a raw database fault.
-   */
+  Outcome of an atomic create. `ok` means the row was inserted; the other two
+  name the constraint that rejected it, so the service can raise a precise
+  error instead of a raw database fault.
+  */
   public async createGuarded(
     input: {
       id: string;
@@ -110,21 +115,26 @@ class RouterBackendDAO extends BaseDAO {
     // `ON CONFLICT DO NOTHING` covers the `(owner_user_id, slug_ci)` index; the
     // `SELECT ... WHERE` makes the quota part of the same statement, so a
     // concurrent insert cannot overshoot it.
-    const result = await this.run(`INSERT INTO router_backends (id, owner_email, owner_user_id, slug, slug_ci, base_url, display_name, replica_of_slug, created_at, updated_at)
+    const result = await this.run(
+      `INSERT INTO router_backends (id, owner_email, owner_user_id, slug, slug_ci, base_url, display_name, replica_of_slug, created_at, updated_at)
              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
              WHERE (SELECT COUNT(*) FROM router_backends WHERE owner_user_id = ?) < ?
-             ON CONFLICT (owner_user_id, slug_ci) DO NOTHING`, [input.id,
-            input.owner.anchorEmail.toLowerCase(),
-            input.owner.userId,
-            input.slug,
-            input.slug.toLowerCase(),
-            input.baseUrl,
-            input.displayName,
-            input.replicaOf,
-            input.now,
-            input.now,
-            input.owner.userId,
-            max,]);
+             ON CONFLICT (owner_user_id, slug_ci) DO NOTHING`,
+      [
+        input.id,
+        input.owner.anchorEmail.toLowerCase(),
+        input.owner.userId,
+        input.slug,
+        input.slug.toLowerCase(),
+        input.baseUrl,
+        input.displayName,
+        input.replicaOf,
+        input.now,
+        input.now,
+        input.owner.userId,
+        max,
+      ],
+    );
     const changes = (result.meta as { changes?: number } | undefined)?.changes ?? 0;
     if (changes > 0) return 'ok';
     // No row written: either the slug was taken or the quota was full. One
@@ -163,13 +173,13 @@ class RouterBackendDAO extends BaseDAO {
   }
 
   /**
-   * Partial update. Only the keys present on `patch` are written, so a caller
-   * updating one column does not clobber another with a default.
-   *
-   * `backend_username_ci` is always written alongside `backend_username` — it is
-   * the WebDAV owner-routing lookup key, and leaving the two out of sync would
-   * make a renamed handle unroutable.
-   */
+  Partial update. Only the keys present on `patch` are written, so a caller
+  updating one column does not clobber another with a default.
+  
+  `backend_username_ci` is always written alongside `backend_username` — it is
+  the WebDAV owner-routing lookup key, and leaving the two out of sync would
+  make a renamed handle unroutable.
+  */
   public async update(
     id: string,
     patch: {
@@ -207,11 +217,11 @@ class RouterBackendDAO extends BaseDAO {
   }
 
   /**
-   * How many backends of this account point at `parentSlug` as their replica
-   * parent. Used to refuse turning a backend with children into a replica, which
-   * would otherwise strand those children pointing at a row that is no longer a
-   * live backend (and create a chain the UI cannot collapse in one step).
-   */
+  How many backends of this account point at `parentSlug` as their replica
+  parent. Used to refuse turning a backend with children into a replica, which
+  would otherwise strand those children pointing at a row that is no longer a
+  live backend (and create a chain the UI cannot collapse in one step).
+  */
   public async countReplicasByParent(ownerUserId: string, parentSlug: string): Promise<number> {
     const row = await this.database
       .prepare('SELECT COUNT(*) AS cnt FROM router_backends WHERE owner_user_id = ? AND replica_of_slug = ?')
@@ -221,17 +231,18 @@ class RouterBackendDAO extends BaseDAO {
   }
 
   /**
-   * Promote a live backend's replicas: clear their `replica_of_slug` before the
-   * parent row is deleted, so the surviving rows render as standalone backends
-   * instead of orphans pointing at a slug that no longer exists. One UPDATE for
-   * the whole group — the index on `(owner_user_id, replica_of_slug)` keeps it
-   * scoped to this account.
-   */
+  Promote a live backend's replicas: clear their `replica_of_slug` before the
+  parent row is deleted, so the surviving rows render as standalone backends
+  instead of orphans pointing at a slug that no longer exists. One UPDATE for
+  the whole group — the index on `(owner_user_id, replica_of_slug)` keeps it
+  scoped to this account.
+  */
   public async clearReplicaOfForParent(ownerUserId: string, parentSlug: string, now: number): Promise<void> {
-    await this.run(
-      'UPDATE router_backends SET replica_of_slug = NULL, updated_at = ? WHERE owner_user_id = ? AND replica_of_slug = ?',
-      [now, ownerUserId, parentSlug.toLowerCase()],
-    );
+    await this.run('UPDATE router_backends SET replica_of_slug = NULL, updated_at = ? WHERE owner_user_id = ? AND replica_of_slug = ?', [
+      now,
+      ownerUserId,
+      parentSlug.toLowerCase(),
+    ]);
   }
 
   public async deleteById(id: string): Promise<void> {

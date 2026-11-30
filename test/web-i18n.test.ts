@@ -3,10 +3,10 @@ import { resolveLanguageTag } from '@rexezuge/web';
 import { SUPPORTED_LOCALES } from '@rexezuge/shared';
 
 /**
- * Language resolution is the kit's (`resolveLanguageTag`, used by `createSpaI18n` and `useSpaLanguage`); these pin the
- * behaviour this SPA depends on for its twelve shipped bundles. The precedence between sources (stored choice, then the
- * browser) is the kit hook's and is covered there.
- */
+Language resolution is the kit's (`resolveLanguageTag`, used by `createSpaI18n` and `useSpaLanguage`); these pin the
+behaviour this SPA depends on for its twelve shipped bundles. The precedence between sources (stored choice, then the
+browser) is the kit hook's and is covered there.
+*/
 const resolve = (tag: string | null | undefined): string => resolveLanguageTag(tag, SUPPORTED_LOCALES, 'en');
 
 describe('resolveLanguageTag over the shipped bundles', () => {

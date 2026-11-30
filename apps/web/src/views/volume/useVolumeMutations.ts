@@ -55,7 +55,10 @@ function useVolumeMutations(
    * is right, and its own `catch`, which was five chances to differ.
    */
   const attempt = useCallback(
-    async (action: () => Promise<void>, messages: { doneKey: string; doneDefault: string; failedKey: string; failedDefault: string }): Promise<void> => {
+    async (
+      action: () => Promise<void>,
+      messages: { doneKey: string; doneDefault: string; failedKey: string; failedDefault: string },
+    ): Promise<void> => {
       try {
         await action();
         showNotice('success', t(messages.doneKey, messages.doneDefault));
@@ -79,7 +82,12 @@ function useVolumeMutations(
             setMkdirOpen(false);
             setMkdirName('');
           },
-          { doneKey: 'files.folderCreated', doneDefault: 'Folder Created.', failedKey: 'errors.failedToCreateFolder', failedDefault: 'Failed To Create Folder.' },
+          {
+            doneKey: 'files.folderCreated',
+            doneDefault: 'Folder Created.',
+            failedKey: 'errors.failedToCreateFolder',
+            failedDefault: 'Failed To Create Folder.',
+          },
         ),
       );
     },
@@ -100,7 +108,12 @@ function useVolumeMutations(
               await uploadFile(owner, volume, target, file, backend);
             }
           },
-          { doneKey: 'files.uploaded', doneDefault: 'Upload Complete.', failedKey: 'errors.failedToUpload', failedDefault: 'Failed To Upload File.' },
+          {
+            doneKey: 'files.uploaded',
+            doneDefault: 'Upload Complete.',
+            failedKey: 'errors.failedToUpload',
+            failedDefault: 'Failed To Upload File.',
+          },
         ),
       );
     },

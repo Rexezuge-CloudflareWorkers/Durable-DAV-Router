@@ -4,25 +4,25 @@ import { ServiceError } from '@rexezuge/errors';
 import { toServiceError } from '@rexezuge/http';
 
 /**
- * The kit's error taxonomy is one class tree, not two.
- *
- * The kit identifies its errors with `instanceof`, and this repository narrows
- * on that taxonomy at its own boundary:
- * `packages/backend-services/src/errors/ErrorMapper.ts` asks
- * `error instanceof ServiceError`, and `toServiceError` — the function that
- * normalises anything thrown inside the kit — comes from `@rexezuge/http`.
- *
- * That only works if `@rexezuge/http` and this repository share **one** copy of
- * `@rexezuge/errors`. Two copies are two separate module instances, so two
- * separate `ServiceError` classes, and an error thrown inside the kit is not an
- * instance of *this* repository's `ServiceError`: the mapper falls through to
- * the masked 500 instead of the error's own status, and the failure names no
- * package. The tree carried both 1.2.0 and 1.9.0 until `pnpm-workspace.yaml`
- * pinned every kit package to one version.
- *
- * The two assertions below check the property from both ends — the resolved
- * file, and the behaviour — because either alone is satisfiable by accident.
- */
+The kit's error taxonomy is one class tree, not two.
+
+The kit identifies its errors with `instanceof`, and this repository narrows
+on that taxonomy at its own boundary:
+`packages/backend-services/src/errors/ErrorMapper.ts` asks
+`error instanceof ServiceError`, and `toServiceError` — the function that
+normalises anything thrown inside the kit — comes from `@rexezuge/http`.
+
+That only works if `@rexezuge/http` and this repository share **one** copy of
+`@rexezuge/errors`. Two copies are two separate module instances, so two
+separate `ServiceError` classes, and an error thrown inside the kit is not an
+instance of *this* repository's `ServiceError`: the mapper falls through to
+the masked 500 instead of the error's own status, and the failure names no
+package. The tree carried both 1.2.0 and 1.9.0 until `pnpm-workspace.yaml`
+pinned every kit package to one version.
+
+The two assertions below check the property from both ends — the resolved
+file, and the behaviour — because either alone is satisfiable by accident.
+*/
 
 const require = createRequire(import.meta.url);
 

@@ -117,7 +117,9 @@ export async function listDirectory(
   // `entryUrl` has already appended `?backend=` when a selector is present, so
   // the paging parameters have to join with `&` rather than `?`.
   const url =
-    page === undefined ? base : appendQuery(base, `page=${encodeURIComponent(String(page.page))}&limit=${encodeURIComponent(String(page.limit))}`);
+    page === undefined
+      ? base
+      : appendQuery(base, `page=${encodeURIComponent(String(page.page))}&limit=${encodeURIComponent(String(page.limit))}`);
   const body = `<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><allprop/></propfind>`;
   const response = await davFetch(url, {
     method: 'PROPFIND',

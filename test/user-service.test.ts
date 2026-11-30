@@ -6,13 +6,13 @@ import type { UserDAO, UserEmailDAO } from '@durable-dav-router/backend-data/dao
 import type { D1Queryable } from '@rexezuge/d1';
 
 /**
- * `users` + `user_emails` as two maps, so the registry and the anchor table
- * cannot drift apart in the double.
- *
- * Exact, case-sensitive string matching, matching D1: the DAOs lowercase the
- * *parameter* precisely so the comparison stays exact, and a double that
- * lowercased both sides would make a wrong predicate look right.
- */
+`users` + `user_emails` as two maps, so the registry and the anchor table
+cannot drift apart in the double.
+
+Exact, case-sensitive string matching, matching D1: the DAOs lowercase the
+*parameter* precisely so the comparison stays exact, and a double that
+lowercased both sides would make a wrong predicate look right.
+*/
 function fakeIdentityDao(seed: Array<{ email: string; id?: string }> = []) {
   const users = new Map<string, { id: string; email: string; current_email: string; created_at: number }>();
   for (const row of seed) {
@@ -66,10 +66,13 @@ const svc = (seed: Array<{ email: string; id?: string }> = []) => {
       }
     }),
   };
-  const identity = new UserIdentityService({ DB: {} as D1Queryable }, {
-    userDAO: () => Promise.resolve(userDAO as unknown as UserDAO),
-    userEmailDAO: () => Promise.resolve(userEmailDAO as unknown as UserEmailDAO),
-  });
+  const identity = new UserIdentityService(
+    { DB: {} as D1Queryable },
+    {
+      userDAO: () => Promise.resolve(userDAO as unknown as UserDAO),
+      userEmailDAO: () => Promise.resolve(userEmailDAO as unknown as UserEmailDAO),
+    },
+  );
   return { service: new UserService({ DB: {} as D1Queryable }, { userIdentity: () => Promise.resolve(identity) }), users, emails };
 };
 

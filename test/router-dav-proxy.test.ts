@@ -71,15 +71,15 @@ function fakeDb(opts: { backends: BackendSeed[] }) {
 }
 
 /**
- * D1 double that fails selected statement shapes.
- *
- * `d1Read` (and every other DAO read in the service layer) is built to
- * distinguish a *missing schema* from a genuine fault: the first degrades to a
- * fallback, the second raises `DatabaseError`. Only the second is the case this
- * test suite is about, so the injected message is a real SQLite I/O error — it
- * matches no `isMissingSchemaError` pattern and no `isD1ErrorRetryable` pattern,
- * which keeps it non-retryable and the test fast.
- */
+D1 double that fails selected statement shapes.
+
+`d1Read` (and every other DAO read in the service layer) is built to
+distinguish a *missing schema* from a genuine fault: the first degrades to a
+fallback, the second raises `DatabaseError`. Only the second is the case this
+test suite is about, so the injected message is a real SQLite I/O error — it
+matches no `isMissingSchemaError` pattern and no `isD1ErrorRetryable` pattern,
+which keeps it non-retryable and the test fast.
+*/
 const D1_FAULT = 'D1_ERROR: disk I/O error';
 
 type D1FaultTarget = 'byId' | 'byUsernameCi';
@@ -484,8 +484,8 @@ function makeFakeKv() {
 }
 
 /**
- * `fetch` accepts a string, a `URL`, or a `Request`; every stub here wants the URL.
- */
+`fetch` accepts a string, a `URL`, or a `Request`; every stub here wants the URL.
+*/
 function requestUrl(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   return input instanceof URL ? input.href : input.url;
@@ -496,13 +496,13 @@ function probeCount(calls: CapturedFetch[]): number {
 }
 
 /**
- * KV double that counts operations.
- *
- * The failure these tests exist for was a daily write/delete quota exhausted in
- * 40 minutes, and no status-code assertion can see it: every request in the
- * loop answered correctly. Asserting the *cost* of a request is the only way to
- * pin it.
- */
+KV double that counts operations.
+
+The failure these tests exist for was a daily write/delete quota exhausted in
+40 minutes, and no status-code assertion can see it: every request in the
+loop answered correctly. Asserting the *cost* of a request is the only way to
+pin it.
+*/
 function countingKv(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial));
   const ops = { get: 0, put: 0, delete: 0, list: 0 };
@@ -534,10 +534,10 @@ function countingKv(initial: Record<string, string> = {}) {
 }
 
 /**
- * Fetch stub for write-budget tests: volume-root `Depth: 0` probes answer per
- * origin, and every forward 404s — the state a client in a resync loop, or one
- * walking a tree of already-deleted files, keeps the router in.
- */
+Fetch stub for write-budget tests: volume-root `Depth: 0` probes answer per
+origin, and every forward 404s — the state a client in a resync loop, or one
+walking a tree of already-deleted files, keeps the router in.
+*/
 function stubProbesAndFailingForwards(probeStatusByOrigin: Record<string, number>) {
   const calls: CapturedFetch[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -559,13 +559,13 @@ function stubEverythingAnswers207(): void {
 }
 
 /**
- * Probes succeed, plain forwards answer a backend authorization refusal.
- *
- * The body is a real `DAV:error` document with the `Content-Type` the backend
- * sets, and no `WWW-Authenticate` — the exact shape a read-only credential's
- * refusal has upstream, so a test can assert the router relays it rather than
- * re-authoring or embellishing it.
- */
+Probes succeed, plain forwards answer a backend authorization refusal.
+
+The body is a real `DAV:error` document with the `Content-Type` the backend
+sets, and no `WWW-Authenticate` — the exact shape a read-only credential's
+refusal has upstream, so a test can assert the router relays it rather than
+re-authoring or embellishing it.
+*/
 function stubForwardStatus(): CapturedFetch[] {
   const calls: CapturedFetch[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -593,13 +593,13 @@ function stubProbesUnavailableForwards404(): void {
 }
 
 /**
- * Repeat a request as a *different isolate* would see it.
- *
- * The per-isolate L1 legitimately absorbs a warm route, so without dropping it
- * a repeated request never reaches KV and the budget it spends is invisible.
- * `clearRouteCacheL1` between iterations forces the KV read a fresh isolate pays,
- * which is the state a real sync spreads itself across.
- */
+Repeat a request as a *different isolate* would see it.
+
+The per-isolate L1 legitimately absorbs a warm route, so without dropping it
+a repeated request never reaches KV and the budget it spends is invisible.
+`clearRouteCacheL1` between iterations forces the KV read a fresh isolate pays,
+which is the state a real sync spreads itself across.
+*/
 async function repeatAcrossIsolates(count: number, run: () => Promise<Response>): Promise<number[]> {
   const statuses: number[] = [];
   for (let i = 0; i < count; i += 1) {
@@ -611,17 +611,17 @@ async function repeatAcrossIsolates(count: number, run: () => Promise<Response>)
 }
 
 /**
- * Build a callable proxy request against `/:owner/:volume/*`.
- *
- * Hoisted to module scope because the write-budget and D1-fault suites below
- * both need it, and the D1-fault suite's whole point is to assert the *cost* of
- * a request as well as its status.
- */
+Build a callable proxy request against `/:owner/:volume/*`.
+
+Hoisted to module scope because the write-budget and D1-fault suites below
+both need it, and the D1-fault suite's whole point is to assert the *cost* of
+a request as well as its status.
+*/
 function proxySubpathRequest(kv: unknown, db: unknown, url: string, method = 'GET') {
   // The whole worker, not a handler in isolation: a throw from the proxy reaches the kit's error boundary, which is what
   // decides the status, the mask and the dialect (`DAV:error` XML on this plane).
   const worker = new DurableDavRouterWorker() as unknown as { fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> };
-  const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException: () => undefined };
+  const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => {}), passThroughOnException: () => {} };
   return () => worker.fetch(new Request(url, { method, headers: { Authorization: 'Basic eA==' } }), { DB: db, CACHE: kv }, ctx);
 }
 
@@ -1141,19 +1141,19 @@ describe('RouterDavProxyRoutes KV route cache', () => {
 });
 
 /**
- * Backend `href_prefix_mode` = `root` passthrough.
- *
- * A backend may anchor its `DAV:href` values at the server root rather than
- * carrying `/owner/volume` — its per-bucket setting, for clients that 404 on
- * the RFC-conforming shape. The router's job here is to add *nothing*: forward
- * the body, and swap only the origin on a `Destination`.
- *
- * These cases exist because the two halves are separately plausible and jointly
- * load-bearing. Forwarding the body unparsed is what makes a root-anchored href
- * reach the client intact, and swapping only the origin is what lets the client
- * send that href back and have the backend resolve it. A change to either would
- * leave a client that lists a directory and then cannot move or copy in it.
- */
+Backend `href_prefix_mode` = `root` passthrough.
+
+A backend may anchor its `DAV:href` values at the server root rather than
+carrying `/owner/volume` — its per-bucket setting, for clients that 404 on
+the RFC-conforming shape. The router's job here is to add *nothing*: forward
+the body, and swap only the origin on a `Destination`.
+
+These cases exist because the two halves are separately plausible and jointly
+load-bearing. Forwarding the body unparsed is what makes a root-anchored href
+reach the client intact, and swapping only the origin is what lets the client
+send that href back and have the backend resolve it. A change to either would
+leave a client that lists a directory and then cannot move or copy in it.
+*/
 describe('RouterDavProxyRoutes root-anchored href passthrough', () => {
   beforeEach(() => {
     clearRouteCacheL1();
@@ -1297,27 +1297,27 @@ describe('RouterDavProxyRoutes root-anchored href passthrough', () => {
 });
 
 /**
- * A database that is *down* is not a database with no rows.
- *
- * `BackendService`'s `d1Read` already draws that line — a missing schema
- * degrades to a fallback, anything else becomes a `DatabaseError` — and
- * `isMissingSchemaError` exists so exactly one condition may be swallowed. The
- * WebDAV proxy used to swallow *all* of them, which turned a transient D1
- * fault into two separately-bad answers at once:
- *
- *   1. A `404` for a volume that exists. Owner routing asks
- *      `listByBackendUsername`; a fault became `[]`, which is indistinguishable
- *      from an unknown handle. A native client reads that as "your bucket is
- *      gone" and, on a sync, that is the signal to delete the local copy.
- *   2. A KV delete. A cached route whose revalidation *could not be performed*
- *      was recorded as "D1 disagrees, the entry is proven wrong", and a proven
- *      entry is evicted. So an outage spent deletes from the 1,000/day
- *      allowance — the exact failure the write-budget suite above exists to
- *      prevent, reached through a completely different door.
- *
- * Neither shows up in a status-only assertion about a *healthy* backend, which
- * is why these tests assert the status *and* the operation counts.
- */
+A database that is *down* is not a database with no rows.
+
+`BackendService`'s `d1Read` already draws that line — a missing schema
+degrades to a fallback, anything else becomes a `DatabaseError` — and
+`isMissingSchemaError` exists so exactly one condition may be swallowed. The
+WebDAV proxy used to swallow *all* of them, which turned a transient D1
+fault into two separately-bad answers at once:
+
+  1. A `404` for a volume that exists. Owner routing asks
+     `listByBackendUsername`; a fault became `[]`, which is indistinguishable
+     from an unknown handle. A native client reads that as "your bucket is
+     gone" and, on a sync, that is the signal to delete the local copy.
+  2. A KV delete. A cached route whose revalidation *could not be performed*
+     was recorded as "D1 disagrees, the entry is proven wrong", and a proven
+     entry is evicted. So an outage spent deletes from the 1,000/day
+     allowance — the exact failure the write-budget suite above exists to
+     prevent, reached through a completely different door.
+
+Neither shows up in a status-only assertion about a *healthy* backend, which
+is why these tests assert the status *and* the operation counts.
+*/
 describe('RouterDavProxyRoutes D1 faults are not "not found"', () => {
   beforeEach(() => {
     clearRouteCacheL1();
@@ -1407,4 +1407,3 @@ describe('RouterDavProxyRoutes D1 faults are not "not found"', () => {
     expect(res.status).toBe(404);
   });
 });
-

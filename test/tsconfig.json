@@ -2,57 +2,22 @@
   "extends": "@rexezuge/tooling/tsconfig/worker.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": [
-      "vitest/globals",
-      "node",
-      "vite/client"
-    ],
+    "types": ["vitest/globals", "node", "vite/client"],
     "paths": {
-      "@/*": [
-        "../apps/api/src/*"
-      ],
-      "@durable-dav-router/backend-data": [
-        "../packages/backend-data/src"
-      ],
-      "@durable-dav-router/backend-data/*": [
-        "../packages/backend-data/src/*"
-      ],
-      "@durable-dav-router/backend-runtime": [
-        "../packages/backend-runtime/src"
-      ],
-      "@durable-dav-router/backend-runtime/*": [
-        "../packages/backend-runtime/src/*"
-      ],
-      "@durable-dav-router/backend-services": [
-        "../packages/backend-services/src"
-      ],
-      "@durable-dav-router/backend-services/*": [
-        "../packages/backend-services/src/*"
-      ],
-      "@durable-dav-router/contracts": [
-        "../packages/contracts/src"
-      ],
-      "@durable-dav-router/shared": [
-        "../packages/shared/src"
-      ],
-      "@durable-dav-router/shared/*": [
-        "../packages/shared/src/*"
-      ],
-      "@durable-dav-router/webdav": [
-        "../packages/webdav/src"
-      ],
-      "@durable-dav-router/webdav/*": [
-        "../packages/webdav/src/*"
-      ]
+      "@/*": ["../apps/api/src/*"],
+      "@durable-dav-router/backend-data": ["../packages/backend-data/src"],
+      "@durable-dav-router/backend-data/*": ["../packages/backend-data/src/*"],
+      "@durable-dav-router/backend-runtime": ["../packages/backend-runtime/src"],
+      "@durable-dav-router/backend-runtime/*": ["../packages/backend-runtime/src/*"],
+      "@durable-dav-router/backend-services": ["../packages/backend-services/src"],
+      "@durable-dav-router/backend-services/*": ["../packages/backend-services/src/*"],
+      "@durable-dav-router/contracts": ["../packages/contracts/src"],
+      "@durable-dav-router/shared": ["../packages/shared/src"],
+      "@durable-dav-router/shared/*": ["../packages/shared/src/*"],
+      "@durable-dav-router/webdav": ["../packages/webdav/src"],
+      "@durable-dav-router/webdav/*": ["../packages/webdav/src/*"]
     }
   },
-  "include": [
-    "../worker-configuration.d.ts",
-    "../packages/backend-runtime/src/env.d.ts",
-    "**/*.ts",
-    "**/*.tsx"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["../worker-configuration.d.ts", "../packages/backend-runtime/src/env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
 }

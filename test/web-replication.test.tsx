@@ -3,23 +3,23 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 /**
- * `initReactI18next` is included for the same reason the credential card's test
- * includes it — `lib/format` imports `i18n.ts`, which runs a real init at import
- * time. `useTranslation` stays stubbed so assertions read the inline defaults.
- */
+`initReactI18next` is included for the same reason the credential card's test
+includes it — `lib/format` imports `i18n.ts`, which runs a real init at import
+time. `useTranslation` stays stubbed so assertions read the inline defaults.
+*/
 /**
- * A stable `t` that interpolates.
- *
- * Interpolation is the reason this stub is not the one-liner the other SPA tests
- * use. Real i18next substitutes `{{count}}` / `{{winner}}` / `{{path}}` from the
- * options object, and three of the card's strings carry placeholders a user must
- * be able to read — "3 Consecutive Failed Attempts", "Other Version Kept At: …".
- * A stub that ignores options renders the literal `{{count}}`, and the assertions
- * below would then be pinning the *stub's* behaviour rather than the component's.
- *
- * Stable is the other half: a `t` that is a fresh closure on every render
- * re-runs every effect that depends on it.
- */
+A stable `t` that interpolates.
+
+Interpolation is the reason this stub is not the one-liner the other SPA tests
+use. Real i18next substitutes `{{count}}` / `{{winner}}` / `{{path}}` from the
+options object, and three of the card's strings carry placeholders a user must
+be able to read — "3 Consecutive Failed Attempts", "Other Version Kept At: …".
+A stub that ignores options renders the literal `{{count}}`, and the assertions
+below would then be pinning the *stub's* behaviour rather than the component's.
+
+Stable is the other half: a `t` that is a fresh closure on every render
+re-runs every effect that depends on it.
+*/
 const translate = (key: string, fallback?: string, options?: Record<string, unknown>): string => {
   const text = fallback ?? key;
   if (!options) return text;
@@ -34,7 +34,7 @@ const translate = (key: string, fallback?: string, options?: Record<string, unkn
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: translate }),
-  initReactI18next: { type: '3rdParty', init: () => undefined },
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 const listReplications = vi.fn();
@@ -74,17 +74,17 @@ import { VolumeReplicationCard } from '../apps/web/src/components/volume/VolumeR
 import type { BucketReplication, ReplicationConflict } from '../apps/web/src/types';
 
 /**
- * The per-bucket replication card.
- *
- * The router owns none of this — every call rides the `/user/volumes/:owner/:volume/*`
- * wildcard and the backend answers with its own projection. So what the card can
- * get wrong is narrow and specific: drop the `?backend=` selector and address the
- * wrong backend (or 409 a bucket that plainly exists), misread a `202` "started"
- * as a no-op, hide a target behind an empty state, or — the one that matters most
- * — mistake a backend predating the feature for a broken one. That last case is
- * asserted on both its branches: skew must read as skew, and a real refusal must
- * not be swallowed into it.
- */
+The per-bucket replication card.
+
+The router owns none of this — every call rides the `/user/volumes/:owner/:volume/*`
+wildcard and the backend answers with its own projection. So what the card can
+get wrong is narrow and specific: drop the `?backend=` selector and address the
+wrong backend (or 409 a bucket that plainly exists), misread a `202` "started"
+as a no-op, hide a target behind an empty state, or — the one that matters most
+— mistake a backend predating the feature for a broken one. That last case is
+asserted on both its branches: skew must read as skew, and a real refusal must
+not be swallowed into it.
+*/
 
 function replication(overrides: Partial<BucketReplication> = {}): BucketReplication {
   return {
@@ -189,9 +189,7 @@ describe('replication card: listing targets', () => {
     // it did nothing: the file went somewhere the owner did not look.
     listReplications.mockResolvedValue({
       supported: true,
-      replications: [
-        replication({ targetKind: 'dav-volume', remoteOwner: 'alice', remoteVolume: 'backup', remotePath: 'nightly' }),
-      ],
+      replications: [replication({ targetKind: 'dav-volume', remoteOwner: 'alice', remoteVolume: 'backup', remotePath: 'nightly' })],
       allowedIntervals: [60],
     });
     renderCard();
@@ -206,9 +204,7 @@ describe('replication card: listing targets', () => {
     listReplications.mockResolvedValue({ supported: true, replications: [replication({ passInFlight: true })], allowedIntervals: [60] });
     renderCard();
     await waitFor(() =>
-      expect(
-        screen.getByText('A Sync Pass Is In Progress. Deletions Propagate Only After A Pass Finishes Without Errors.'),
-      ).toBeTruthy(),
+      expect(screen.getByText('A Sync Pass Is In Progress. Deletions Propagate Only After A Pass Finishes Without Errors.')).toBeTruthy(),
     );
   });
 
@@ -239,9 +235,7 @@ describe('replication card: acting on a target', () => {
 
     fireEvent.click(button('Sync Now'));
 
-    await waitFor(() =>
-      expect(runReplicationNow).toHaveBeenCalledWith('alice', 'photos', 'r1', 'office'),
-    );
+    await waitFor(() => expect(runReplicationNow).toHaveBeenCalledWith('alice', 'photos', 'r1', 'office'));
     // A client timeout on this route would look like a failed sync that had in
     // fact succeeded, so "started" must read as progress, not as nothing happening.
     expect(showNotice).toHaveBeenCalledWith('success', 'Sync Started. It Continues In The Background.');
@@ -415,9 +409,7 @@ describe('replication card: adding a target', () => {
     renderCard();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Replication' })).toBeTruthy());
 
-    expect(
-      screen.getByText('A Subdirectory Inside The Target. Copied Files Land In It, At The Same Path They Have Here.'),
-    ).toBeTruthy();
+    expect(screen.getByText('A Subdirectory Inside The Target. Copied Files Land In It, At The Same Path They Have Here.')).toBeTruthy();
   });
 
   it('promises only what every backend version keeps, for the one-way export', async () => {
@@ -449,7 +441,7 @@ describe('replication card: adding a target', () => {
     expect(screen.queryByLabelText('Authentication')).toBeNull();
   });
 
-  it('offers the backend\'s own intervals rather than the local fallback list', async () => {
+  it("offers the backend's own intervals rather than the local fallback list", async () => {
     listReplications.mockResolvedValue({ supported: true, replications: [], allowedIntervals: [360, 1440] });
     renderCard();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Replication' })).toBeTruthy());
@@ -460,7 +452,7 @@ describe('replication card: adding a target', () => {
     expect(options).toEqual(['360', '1440']);
   });
 
-  it('reports the backend\'s own rejection message category', async () => {
+  it("reports the backend's own rejection message category", async () => {
     const { BadRequestError } = await import('@rexezuge/errors');
     createReplication.mockRejectedValue(new BadRequestError('must use https'));
     const { showNotice } = renderCard();
@@ -473,23 +465,23 @@ describe('replication card: adding a target', () => {
 });
 
 /**
- * `pull-only` and its `mirrorDeletions` flag.
- *
- * This is the one control in the settings UI that can make a sync pass *delete* a
- * file this bucket holds, and the backend validates the flag against the mode it
- * will be read in: `true` anywhere else is a `400`, not a no-op. So the two
- * things worth pinning are that the flag rides along exactly when the mode is
- * `pull-only`, and that it is absent — not `false` — everywhere else.
- */
+`pull-only` and its `mirrorDeletions` flag.
+
+This is the one control in the settings UI that can make a sync pass *delete* a
+file this bucket holds, and the backend validates the flag against the mode it
+will be read in: `true` anywhere else is a `400`, not a no-op. So the two
+things worth pinning are that the flag rides along exactly when the mode is
+`pull-only`, and that it is absent — not `false` — everywhere else.
+*/
 describe('replication card: pull-only and mirror deletions', () => {
   /**
-   * By role, and by a regex over the accessible name — not `getByLabelText` with
-   * the label string. The control's `<label>` wraps both the prompt *and* the help
-   * text beneath it, so the label's whole text content is the two sentences joined,
-   * and an exact `getByLabelText` misses. Worse, a `queryByLabelText` in the
-   * "not offered" assertion then misses for the same reason on *every* mode and
-   * passes without ever proving the control was absent.
-   */
+  By role, and by a regex over the accessible name — not `getByLabelText` with
+  the label string. The control's `<label>` wraps both the prompt *and* the help
+  text beneath it, so the label's whole text content is the two sentences joined,
+  and an exact `getByLabelText` misses. Worse, a `queryByLabelText` in the
+  "not offered" assertion then misses for the same reason on *every* mode and
+  passes without ever proving the control was absent.
+  */
   const mirrorCheckbox = () => screen.queryByRole('checkbox', { name: /Delete Files Here That The Remote Does Not Have/ });
 
   const addTarget = async (mode: string) => {

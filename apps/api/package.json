@@ -15,7 +15,6 @@
     "@rexezuge/d1": "catalog:",
     "@rexezuge/errors": "catalog:",
     "@rexezuge/http": "catalog:",
-    "@rexezuge/i18n": "catalog:",
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:",
     "chanfana": "3.7.0",

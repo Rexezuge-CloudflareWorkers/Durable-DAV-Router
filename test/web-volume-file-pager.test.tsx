@@ -18,13 +18,15 @@ vi.mock('react-i18next', () => ({
 
 import { VolumeFilePager } from '../apps/web/src/views/volume/VolumeFilePager';
 
-const NOOP = () => undefined;
+const NOOP = () => {};
 
 describe('VolumeFilePager', () => {
   it('renders nothing when the server does not page', () => {
     // An older backend behind a router returns a full listing with no paging
     // headers. Showing a pager there would imply more pages than exist.
-    const { container } = render(<VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />);
+    const { container } = render(
+      <VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 
@@ -34,12 +36,14 @@ describe('VolumeFilePager', () => {
   });
 
   /**
-   * Version skew, and the reason this component is defensive: a backend that
-   * does not implement paging returns a full listing with no `X-Dav-Page-Count`.
-   * Rendering a pager there would imply more pages than exist.
-   */
+  Version skew, and the reason this component is defensive: a backend that
+  does not implement paging returns a full listing with no `X-Dav-Page-Count`.
+  Rendering a pager there would imply more pages than exist.
+  */
   it('renders nothing when the backend does not page', () => {
-    const { container } = render(<VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />);
+    const { container } = render(
+      <VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 

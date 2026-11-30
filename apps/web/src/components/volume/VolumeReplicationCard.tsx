@@ -78,7 +78,8 @@ export function VolumeReplicationCard({
     reload,
   } = useAsyncLoad<ReplicationSupport>(() => listReplications(owner, volume, backend), {
     reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
-    onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadReplications', 'Failed To Load Replications.')),
+    onError: (error) =>
+      showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadReplications', 'Failed To Load Replications.')),
   });
 
   const refresh = reload;

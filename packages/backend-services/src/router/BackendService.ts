@@ -61,21 +61,21 @@ function isIpLiteralHost(hostname: string): boolean {
 }
 
 /**
- * Normalize a user-supplied backend origin to a bare `scheme://host:port`.
- *
- * The router fetches this URL on the user's behalf, with the user's
- * credentials attached, and can read part of the response back to them
- * (`GET /user/backends/:slug/probe`). A user could therefore point
- * `baseUrl` at cloud metadata (`169.254.169.254`), a private service, or a
- * loopback admin port and use the router as an authenticated egress proxy into
- * its own network. Private and loopback hosts are therefore rejected.
- *
- * `ALLOW_PRIVATE_BACKEND_HOSTS` opts a self-hosted deployment back in, since
- * pointing the router at a Durable-DAV on the same host is legitimate there.
- * That check is syntactic: a public hostname can still resolve to a private
- * address via DNS rebinding, so hardened deployments should pin an origin
- * allow-list as well.
- */
+Normalize a user-supplied backend origin to a bare `scheme://host:port`.
+
+The router fetches this URL on the user's behalf, with the user's
+credentials attached, and can read part of the response back to them
+(`GET /user/backends/:slug/probe`). A user could therefore point
+`baseUrl` at cloud metadata (`169.254.169.254`), a private service, or a
+loopback admin port and use the router as an authenticated egress proxy into
+its own network. Private and loopback hosts are therefore rejected.
+
+`ALLOW_PRIVATE_BACKEND_HOSTS` opts a self-hosted deployment back in, since
+pointing the router at a Durable-DAV on the same host is legitimate there.
+That check is syntactic: a public hostname can still resolve to a private
+address via DNS rebinding, so hardened deployments should pin an origin
+allow-list as well.
+*/
 function normalizeBaseUrl(raw: unknown, allowPrivateHosts = false): string {
   if (typeof raw !== 'string') throw new BadRequestError('baseUrl must be a string');
   const trimmed = stripTrailingSlashes(raw.trim());
@@ -120,48 +120,48 @@ function normalizeBaseUrl(raw: unknown, allowPrivateHosts = false): string {
 }
 
 /**
- * Whether this deployment may register a private/loopback backend origin.
- *
- * Precedence:
- *  1. `ALLOW_PRIVATE_BACKEND_HOSTS` set explicitly → that value wins, so a
- *     self-hosted deployment can opt in and a locked-down one can opt out.
- *  2. Unset → allowed only outside production, so `wrangler dev` and the
- *     integration suite work against a co-located backend without extra setup.
- *  3. Production with nothing set → denied. Locked by default is the safe
- *     reading: the cost of being wrong in the other direction is an
- *     authenticated SSRF proxy into the deployment's own network.
- *
- * Read through `AppConfiguration` rather than through a local
- * `trim().toLowerCase() === 'true'`, so this flag has one definition of "on".
- * The three boolean readers in this repository disagreed about case and
- * whitespace before, which meant the same variable could be honoured here and
- * ignored two layers up.
- */
+Whether this deployment may register a private/loopback backend origin.
+
+Precedence:
+ 1. `ALLOW_PRIVATE_BACKEND_HOSTS` set explicitly → that value wins, so a
+    self-hosted deployment can opt in and a locked-down one can opt out.
+ 2. Unset → allowed only outside production, so `wrangler dev` and the
+    integration suite work against a co-located backend without extra setup.
+ 3. Production with nothing set → denied. Locked by default is the safe
+    reading: the cost of being wrong in the other direction is an
+    authenticated SSRF proxy into the deployment's own network.
+
+Read through `AppConfiguration` rather than through a local
+`trim().toLowerCase() === 'true'`, so this flag has one definition of "on".
+The three boolean readers in this repository disagreed about case and
+whitespace before, which meant the same variable could be honoured here and
+ignored two layers up.
+*/
 function isPrivateBackendHostAllowed(env: BackendServiceEnv, config: AppConfiguration): boolean {
   return config.getAllowPrivateBackendHosts() ?? config.isBypassAllowed();
 }
 
 /**
- * Narrow a resolved account to what a `router_backends` row needs.
- *
- * The id is the ownership key; the anchor is the frozen value the `owner_email`
- * foreign key resolves against. `account.email` — the *mutable* address — is
- * deliberately dropped rather than passed along: it is precisely the value the
- * anchor exists to stop depending on, so no DAO below this line can reach it.
- */
+Narrow a resolved account to what a `router_backends` row needs.
+
+The id is the ownership key; the anchor is the frozen value the `owner_email`
+foreign key resolves against. `account.email` — the *mutable* address — is
+deliberately dropped rather than passed along: it is precisely the value the
+anchor exists to stop depending on, so no DAO below this line can reach it.
+*/
 function toBackendOwner(account: AccountIdentity): BackendOwner {
   return { userId: account.id, anchorEmail: account.anchorEmail };
 }
 
 /**
- * Wrap a D1 read so a genuine database fault surfaces as a 5xx instead of
- * being flattened into "not found".
- *
- * The only legitimate degradation is a missing schema (migrations not yet
- * applied), which yields `null`. Everything else is rethrown as a
- * `DatabaseError`; previously a transient D1 error was indistinguishable from
- * an absent row, which turned outages into 404s and skipped write guards.
- */
+Wrap a D1 read so a genuine database fault surfaces as a 5xx instead of
+being flattened into "not found".
+
+The only legitimate degradation is a missing schema (migrations not yet
+applied), which yields `null`. Everything else is rethrown as a
+`DatabaseError`; previously a transient D1 error was indistinguishable from
+an absent row, which turned outages into 404s and skipped write guards.
+*/
 async function d1Read<T>(operation: () => Promise<T>, context: string, fallback: T): Promise<T> {
   try {
     return await operation();
@@ -172,15 +172,15 @@ async function d1Read<T>(operation: () => Promise<T>, context: string, fallback:
 }
 
 /**
- * The per-user backend registry.
- *
- * Every owner-scoped method takes the caller's resolved `AccountIdentity`
- * rather than an address, and narrows it internally. The id is the identity: it
- * is stable across an address change, so a user who moves their email keeps
- * every backend registered under the old one. The anchor rides along because
- * `router_backends.owner_email` is a foreign key into `users(email)` and that
- * column is now immutable.
- */
+The per-user backend registry.
+
+Every owner-scoped method takes the caller's resolved `AccountIdentity`
+rather than an address, and narrows it internally. The id is the identity: it
+is stable across an address change, so a user who moves their email keeps
+every backend registered under the old one. The anchor rides along because
+`router_backends.owner_email` is a foreign key into `users(email)` and that
+column is now immutable.
+*/
 class BackendService {
   private readonly deps: Required<BackendServiceDeps>;
   private readonly allowPrivateHosts: boolean;
@@ -198,14 +198,14 @@ class BackendService {
   }
 
   /**
-   * Row window for owner-scoped and owner-routed listings.
-   *
-   * Derived from the quota rather than hardcoded: a fixed window silently
-   * truncates once the quota is raised, and a truncated candidate set turns a
-   * real ambiguity into a false "lone backend" (routing a request to the
-   * wrong origin) and hides registered backends from `GET /user/backends`.
-   * One row of headroom so a full quota is distinguishable from a truncation.
-   */
+  Row window for owner-scoped and owner-routed listings.
+  
+  Derived from the quota rather than hardcoded: a fixed window silently
+  truncates once the quota is raised, and a truncated candidate set turns a
+  real ambiguity into a false "lone backend" (routing a request to the
+  wrong origin) and hides registered backends from `GET /user/backends`.
+  One row of headroom so a full quota is distinguishable from a truncation.
+  */
   private listWindow(): number {
     return Math.max(100, this.deps.config.getMaxBackendsPerUser() + 1);
   }
@@ -216,19 +216,15 @@ class BackendService {
   }
 
   /**
-   * Resolve a `replicaOf` value to the canonical slug of a live backend.
-   *
-   * Grouping is deliberately one level deep. A chain (replica of a replica)
-   * would need recursive expansion in both the registry and the dashboard, and a
-   * cycle would expand forever — so a parent must itself be live. The lookup is
-   * owner-scoped, so a slug registered by another account is simply "not found"
-   * rather than a way to attach to someone else's group.
-   */
-  private async normalizeReplicaOf(
-    owner: AccountIdentity,
-    raw: string | null | undefined,
-    selfSlug?: string,
-  ): Promise<string | null> {
+  Resolve a `replicaOf` value to the canonical slug of a live backend.
+  
+  Grouping is deliberately one level deep. A chain (replica of a replica)
+  would need recursive expansion in both the registry and the dashboard, and a
+  cycle would expand forever — so a parent must itself be live. The lookup is
+  owner-scoped, so a slug registered by another account is simply "not found"
+  rather than a way to attach to someone else's group.
+  */
+  private async normalizeReplicaOf(owner: AccountIdentity, raw: string | null | undefined, selfSlug?: string): Promise<string | null> {
     if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) return null;
     const slug = normalizeSlug(raw);
     if (selfSlug !== undefined && slug === selfSlug) {
@@ -278,13 +274,13 @@ class BackendService {
   }
 
   /**
-   * Look a backend up by its primary key, ignoring ownership.
-   *
-   * Used to revalidate a cached owner→backend route against the authoritative
-   * row before forwarding. A cached entry can outlive the backend it names
-   * (deleted, or repointed at a different `base_url`), and forwarding to a
-   * stale origin is what a wasted request cannot detect in time.
-   */
+  Look a backend up by its primary key, ignoring ownership.
+  
+  Used to revalidate a cached owner→backend route against the authoritative
+  row before forwarding. A cached entry can outlive the backend it names
+  (deleted, or repointed at a different `base_url`), and forwarding to a
+  stale origin is what a wasted request cannot detect in time.
+  */
   public async findBackendById(id: string): Promise<RouterBackendRow | null> {
     if (typeof id !== 'string' || id.length === 0) return null;
     const dao = await this.deps.backendDAO();
@@ -337,10 +333,10 @@ class BackendService {
   }
 
   /**
-   * Liveness bookkeeping. Never throws: a failed probe must not fail the
-   * request that triggered it. Errors are logged so a persistent D1 fault is
-   * visible rather than silently dropping status updates forever.
-   */
+  Liveness bookkeeping. Never throws: a failed probe must not fail the
+  request that triggered it. Errors are logged so a persistent D1 fault is
+  visible rather than silently dropping status updates forever.
+  */
   public async recordProbe(owner: AccountIdentity, slug: string, status: number | null): Promise<void> {
     const dao = await this.deps.backendDAO();
     const row = await this.findBackend(owner, slug);
@@ -368,14 +364,14 @@ class BackendService {
   }
 
   /**
-   * Backends whose cached per-backend username matches `usernameCi`.
-   *
-   * This drives unauthenticated WebDAV owner routing, so the result set is
-   * attacker-influenced: any account can register a backend that reports a
-   * victim handle. Callers must therefore never forward the caller's
-   * credentials while deciding, and must treat a non-unique result as
-   * ambiguous. See `probeCandidateBackends`.
-   */
+  Backends whose cached per-backend username matches `usernameCi`.
+  
+  This drives unauthenticated WebDAV owner routing, so the result set is
+  attacker-influenced: any account can register a backend that reports a
+  victim handle. Callers must therefore never forward the caller's
+  credentials while deciding, and must treat a non-unique result as
+  ambiguous. See `probeCandidateBackends`.
+  */
   public async listByBackendUsername(usernameCi: unknown): Promise<RouterBackendRow[]> {
     if (typeof usernameCi !== 'string') return [];
     const trimmed = usernameCi.trim().toLowerCase();

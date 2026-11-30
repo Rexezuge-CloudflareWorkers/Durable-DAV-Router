@@ -21,9 +21,6 @@ catalogs:
     '@rexezuge/http':
       specifier: 1.21.0
       version: 1.21.0
-    '@rexezuge/i18n':
-      specifier: 1.21.0
-      version: 1.21.0
     '@rexezuge/identity':
       specifier: 1.21.0
       version: 1.21.0
@@ -69,9 +66,6 @@ importers:
       '@rexezuge/http':
         specifier: 'catalog:'
         version: 1.21.0(chanfana@3.7.0)(hono@4.13.22)(zod@4.6.7)
-      '@rexezuge/i18n':
-        specifier: 'catalog:'
-        version: 1.21.0
       '@rexezuge/identity':
         specifier: 'catalog:'
         version: 1.21.0
@@ -204,9 +198,6 @@ importers:
       '@rexezuge/http':
         specifier: 'catalog:'
         version: 1.21.0(chanfana@3.7.0)(hono@4.13.22)(zod@4.6.7)
-      '@rexezuge/i18n':
-        specifier: 'catalog:'
-        version: 1.21.0
       '@rexezuge/runtime':
         specifier: 'catalog:'
         version: 1.21.0
@@ -244,9 +235,6 @@ importers:
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
-      clsx:
-        specifier: 2.1.1
-        version: 2.1.1
       i18next:
         specifier: ^27.2.9
         version: 27.2.9(typescript@6.0.3)
@@ -352,9 +340,6 @@ importers:
       '@rexezuge/http':
         specifier: 'catalog:'
         version: 1.21.0(chanfana@3.7.0)(hono@4.13.22)(zod@4.6.7)
-      '@rexezuge/i18n':
-        specifier: 'catalog:'
-        version: 1.21.0
       '@rexezuge/identity':
         specifier: 'catalog:'
         version: 1.21.0
@@ -364,9 +349,6 @@ importers:
       '@rexezuge/shared':
         specifier: 'catalog:'
         version: 1.21.0
-      jose:
-        specifier: 6.2.18
-        version: 6.2.18
     devDependencies:
       '@types/node':
         specifier: 26.6.10
@@ -1486,9 +1468,6 @@ packages:
         optional: true
       zod:
         optional: true
-
-  '@rexezuge/i18n@1.21.0':
-    resolution: {integrity: sha512-hzxIO4X+pP6OHRq0EMTOZFo6fjWALRD6y9f+MR4ujzOYNlFzSWfGT6R0mHk5JFLnGtaTWps5W2O2HHs0rXLXvg==}
 
   '@rexezuge/identity@1.21.0':
     resolution: {integrity: sha512-PeBkC0tnWFwPeCrB7feOeovuxl4Qz293TpG1FEWevm2nWWPU9jEJ7qZfo1A5xGloUM35uG89hGCvPciMFVX8pg==}
@@ -4062,8 +4041,6 @@ snapshots:
       chanfana: 3.7.0
       hono: 4.13.22
       zod: 4.6.7
-
-  '@rexezuge/i18n@1.21.0': {}
 
   '@rexezuge/identity@1.21.0':
     dependencies:

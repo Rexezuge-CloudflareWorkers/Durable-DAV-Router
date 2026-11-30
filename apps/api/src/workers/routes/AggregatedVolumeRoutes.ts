@@ -34,12 +34,12 @@ type Register = RawRoutes<Env, RouterVariables>['registerContract'];
 const logger = createLogger('AggregatedVolumes', 'Rexezuge-CloudflareWorkers/Durable-DAV-Router');
 
 /**
- * Non-DAV verbs this plane accepts in addition to `SUPPORT_METHODS`.
- *
- * `/credentials/*` under the browser plane is JSON management, not RFC 4918, so these two belong to this route only.
- * Kept as a named delta rather than folded into the DAV list, which is what made the old hand-written list read as 14 DAV
- * verbs when it was 12 plus 2.
- */
+Non-DAV verbs this plane accepts in addition to `SUPPORT_METHODS`.
+
+`/credentials/*` under the browser plane is JSON management, not RFC 4918, so these two belong to this route only.
+Kept as a named delta rather than folded into the DAV list, which is what made the old hand-written list read as 14 DAV
+verbs when it was 12 plus 2.
+*/
 const BROWSER_PLANE_EXTRA_METHODS = ['POST', 'PATCH'];
 
 /**
@@ -48,16 +48,16 @@ Methods that never carry a request body (the DAV plane's rule, not a second copy
 const BODYLESS_METHODS = bodylessMethods();
 
 /**
- * Forward a management request to a backend and relay the answer.
- *
- * The router adds no interpretation here: the backend owns volume semantics, so its status, body, and content type are
- * returned verbatim. A transport failure becomes a 502 rather than an exception, because "the backend is unreachable"
- * is a real answer for a proxy.
- *
- * A mutation carries `Origin: <the router's own origin>`: Durable-DAV rejects a `/user/*` mutation without a matching
- * `Origin`, and the browser's own `Origin` is never forwarded (it is the router's, which is the same value only when the
- * router is reached on its public origin).
- */
+Forward a management request to a backend and relay the answer.
+
+The router adds no interpretation here: the backend owns volume semantics, so its status, body, and content type are
+returned verbatim. A transport failure becomes a 502 rather than an exception, because "the backend is unreachable"
+is a real answer for a proxy.
+
+A mutation carries `Origin: <the router's own origin>`: Durable-DAV rejects a `/user/*` mutation without a matching
+`Origin`, and the browser's own `Origin` is never forwarded (it is the router's, which is the same value only when the
+router is reached on its public origin).
+*/
 async function forwardToBackend(c: RouterContext, target: string, body: string | null): Promise<Response> {
   const request = c.req.raw;
   const headers = withRouterOrigin(markAsRouterRequest(forwardAuthHeaders(request)), request.method, routerOriginFor(c.env, request));
@@ -74,7 +74,9 @@ async function forwardToBackend(c: RouterContext, target: string, body: string |
     );
   } catch (error) {
     const isTimeout = isTimeoutError(error);
-    logger.warn(`backend ${new URL(target).origin} ${isTimeout ? 'timed out' : 'unreachable'} for ${method}: ${error instanceof Error ? error.message : String(error)}`);
+    logger.warn(
+      `backend ${new URL(target).origin} ${isTimeout ? 'timed out' : 'unreachable'} for ${method}: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return new Response(isTimeout ? 'Backend timed out' : 'Backend unreachable', { status: isTimeout ? 504 : 502 });
   }
   const text = await res.text().catch(() => '');
@@ -82,12 +84,12 @@ async function forwardToBackend(c: RouterContext, target: string, body: string |
 }
 
 /**
- * The caller's account.
- *
- * Throws rather than returning a fallback: `/user/*` is behind `userAuthentication`, so a missing account here is a wiring
- * error, and the alternative (an empty backend list) would render as "you have no backends" on a page whose owner does
- * have several.
- */
+The caller's account.
+
+Throws rather than returning a fallback: `/user/*` is behind `userAuthentication`, so a missing account here is a wiring
+error, and the alternative (an empty backend list) would render as "you have no backends" on a page whose owner does
+have several.
+*/
 function authenticatedAccount(c: RouterContext): AuthenticatedAccount {
   const account = c.get('AuthenticatedAccount');
   if (!account) throw new NotFoundError('Not authenticated');
@@ -95,9 +97,9 @@ function authenticatedAccount(c: RouterContext): AuthenticatedAccount {
 }
 
 /**
- * Single-bucket management proxies to the owning backend. `?backend=` (or `X-Backend`) disambiguates when several
- * backends exist; a lone backend is used implicitly, multiple without a selector is a 409.
- */
+Single-bucket management proxies to the owning backend. `?backend=` (or `X-Backend`) disambiguates when several
+backends exist; a lone backend is used implicitly, multiple without a selector is a 409.
+*/
 async function proxyOne(c: RouterContext, owner: string, volume: string, body: Record<string, unknown> | null): Promise<Response> {
   const account = authenticatedAccount(c);
   const service = resolveBackendService(getScope(c));
@@ -119,19 +121,19 @@ async function proxyOne(c: RouterContext, owner: string, volume: string, body: R
 }
 
 /**
- * Forward a browser-plane request (`/user/volumes/:owner/:volume/files/*`) to a backend as the DAV client it is, and
- * stream the answer back untouched.
- *
- * The bucket browser is a WebDAV client, so this plane cannot use the JSON management forwarder above. Three headers carry
- * meaning here and none of them is `Accept`: `Depth` (RFC 4918 §9.1 makes an absent one `infinity`, so a folder listing
- * arrives holding the whole subtree), `Destination` (rewritten onto the backend origin, since the SPA builds it from the
- * router's own and the backend answers `502` for a cross-origin one), and `Overwrite`. The body is file bytes, so it is
- * streamed rather than read: `res.text()` decodes them as UTF-8 and corrupts every binary download.
- *
- * `apps/api/AGENTS.md` records the three separate user-visible failures this split fixed; `test/api-routes.test.ts` →
- * *browser-plane subpath proxy* asserts each header and a byte-exact body, because a status-code assertion passes on a
- * request whose meaning was stripped.
- */
+Forward a browser-plane request (`/user/volumes/:owner/:volume/files/*`) to a backend as the DAV client it is, and
+stream the answer back untouched.
+
+The bucket browser is a WebDAV client, so this plane cannot use the JSON management forwarder above. Three headers carry
+meaning here and none of them is `Accept`: `Depth` (RFC 4918 §9.1 makes an absent one `infinity`, so a folder listing
+arrives holding the whole subtree), `Destination` (rewritten onto the backend origin, since the SPA builds it from the
+router's own and the backend answers `502` for a cross-origin one), and `Overwrite`. The body is file bytes, so it is
+streamed rather than read: `res.text()` decodes them as UTF-8 and corrupts every binary download.
+
+`apps/api/AGENTS.md` records the three separate user-visible failures this split fixed; `test/api-routes.test.ts` →
+*browser-plane subpath proxy* asserts each header and a byte-exact body, because a status-code assertion passes on a
+request whose meaning was stripped.
+*/
 async function forwardDavToBackend(c: RouterContext, target: string, backendBaseUrl: string): Promise<Response> {
   const request = c.req.raw;
   const headers = buildProxiedHeaders(request, new URL(request.url).origin, backendBaseUrl);
@@ -147,11 +149,11 @@ async function forwardDavToBackend(c: RouterContext, target: string, backendBase
 }
 
 /**
- * Browser-plane + credential subpaths (`/files/*`, `/credentials/*`, …) proxy to the owning backend so the uniform WebUI
- * manages each backend through one shape. `/files/*` is a DAV client and goes through the DAV forwarder; the credential
- * subpaths ride the same faithful path, which costs them nothing (a JSON body is just another body) and keeps the two
- * planes from disagreeing about which headers carry meaning.
- */
+Browser-plane + credential subpaths (`/files/*`, `/credentials/*`, …) proxy to the owning backend so the uniform WebUI
+manages each backend through one shape. `/files/*` is a DAV client and goes through the DAV forwarder; the credential
+subpaths ride the same faithful path, which costs them nothing (a JSON body is just another body) and keeps the two
+planes from disagreeing about which headers carry meaning.
+*/
 async function proxySubpath(c: RouterContext): Promise<Response> {
   const account = authenticatedAccount(c);
   const service = resolveBackendService(getScope(c));
@@ -159,7 +161,11 @@ async function proxySubpath(c: RouterContext): Promise<Response> {
   const incomingUrl = new URL(c.req.raw.url);
   // The full path is preserved so the backend sees the same resource shape the caller asked for; only the router's own
   // selector is stripped.
-  return forwardDavToBackend(c, joinBackendUrlWithoutSelector(backend.base_url, incomingUrl.pathname, incomingUrl.search), backend.base_url);
+  return forwardDavToBackend(
+    c,
+    joinBackendUrlWithoutSelector(backend.base_url, incomingUrl.pathname, incomingUrl.search),
+    backend.base_url,
+  );
 }
 
 /**
@@ -196,13 +202,13 @@ async function createVolume(c: RouterContext, body: Record<string, unknown>): Pr
 }
 
 /**
- * Fan out to every registered backend and aggregate what came back.
- *
- * Fail-soft per backend by design: one Durable-DAV instance being down is the normal state of a self-hosted deployment,
- * and the dashboard must still show the buckets that are reachable. A per-backend failure becomes an entry in `backends[]`
- * with the upstream status, not an error response, so the client can tell "this backend refused me" from "the router could
- * not reach it".
- */
+Fan out to every registered backend and aggregate what came back.
+
+Fail-soft per backend by design: one Durable-DAV instance being down is the normal state of a self-hosted deployment,
+and the dashboard must still show the buckets that are reachable. A per-backend failure becomes an entry in `backends[]`
+with the upstream status, not an error response, so the client can tell "this backend refused me" from "the router could
+not reach it".
+*/
 async function listVolumes(c: RouterContext): Promise<{ volumes: AggregatedVolumeJson[]; backends: BackendHealthJson[] }> {
   const account = authenticatedAccount(c);
   const onlySlug = explicitBackendSlug(c);
@@ -252,9 +258,9 @@ async function listVolumes(c: RouterContext): Promise<{ volumes: AggregatedVolum
 }
 
 /**
- * The bucket contract: the aggregated listing, creation and the three single-bucket proxies. The backend owns volume
- * semantics, so the proxies relay its status and body as-is.
- */
+The bucket contract: the aggregated listing, creation and the three single-bucket proxies. The backend owns volume
+semantics, so the proxies relay its status and body as-is.
+*/
 function registerVolumeContract(register: Register): void {
   register(volumesContract, {
     listVolumes: (_input, c) => listVolumes(c),
@@ -266,13 +272,13 @@ function registerVolumeContract(register: Register): void {
 }
 
 /**
- * The subpath wildcard: a DAV proxy, not an endpoint, so it is a raw Hono route (custom verbs, a streamed body).
- *
- * Derived from `SUPPORT_METHODS` rather than restated. The hand-written list this replaced had already drifted from the
- * shared constant, and the only symptom of that class of drift is a verb falling through to a 404, which is exactly what a
- * genuinely missing path returns too. `POST`/`PATCH` are the browser plane's own addition: the `/credentials/*` subpaths
- * this wildcard also carries are JSON management calls, not DAV verbs, so they are added explicitly and visibly.
- */
+The subpath wildcard: a DAV proxy, not an endpoint, so it is a raw Hono route (custom verbs, a streamed body).
+
+Derived from `SUPPORT_METHODS` rather than restated. The hand-written list this replaced had already drifted from the
+shared constant, and the only symptom of that class of drift is a verb falling through to a 404, which is exactly what a
+genuinely missing path returns too. `POST`/`PATCH` are the browser plane's own addition: the `/credentials/*` subpaths
+this wildcard also carries are JSON management calls, not DAV verbs, so they are added explicitly and visibly.
+*/
 function registerVolumeSubpathProxy(hono: Hono<RouterEnv>): void {
   hono.on([...SUPPORT_METHODS, ...BROWSER_PLANE_EXTRA_METHODS], '/user/volumes/:owner/:volume/*', (c) => proxySubpath(c));
 }

@@ -5,10 +5,10 @@ afterEach(() => vi.restoreAllMocks());
 
 const capture = () => {
   const spies = {
-    debug: vi.spyOn(console, 'debug').mockImplementation(() => undefined),
-    info: vi.spyOn(console, 'info').mockImplementation(() => undefined),
-    warn: vi.spyOn(console, 'warn').mockImplementation(() => undefined),
-    error: vi.spyOn(console, 'error').mockImplementation(() => undefined),
+    debug: vi.spyOn(console, 'debug').mockImplementation(() => {}),
+    info: vi.spyOn(console, 'info').mockImplementation(() => {}),
+    warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+    error: vi.spyOn(console, 'error').mockImplementation(() => {}),
   };
   return spies;
 };

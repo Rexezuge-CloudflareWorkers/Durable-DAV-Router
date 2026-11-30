@@ -28,13 +28,16 @@ export function VolumeCredentialsCard({
   // The identity is a closure over `owner`/`volume`/`backend`, so it is read
   // through a ref by `useAsyncLoad` rather than being a dependency: a fresh
   // arrow on every render would re-fire the request on every render.
-  const { data: credentials, loading, reload, patch: patchCredentials } = useAsyncLoad(
-    () => listBucketCredentials(owner, volume, backend),
-    {
-      reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
-      onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadCredentials', 'Failed To Load Credentials.')),
-    },
-  );
+  const {
+    data: credentials,
+    loading,
+    reload,
+    patch: patchCredentials,
+  } = useAsyncLoad(() => listBucketCredentials(owner, volume, backend), {
+    reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
+    onError: (error) =>
+      showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadCredentials', 'Failed To Load Credentials.')),
+  });
   const refresh = reload;
   // `undefined` is "not loaded yet", which renders exactly as an empty list did;
   // naming it once keeps every `credentials?.` out of the markup.
@@ -57,7 +60,7 @@ a bearer secret the client has already cached, so the backend cannot force the
 client to forget it — this toggle is a policy statement that takes effect on
 the next request the client makes.
 */
-const toggleReadOnly = async (cred: BucketCredential) => {
+  const toggleReadOnly = async (cred: BucketCredential) => {
     const next = !cred.readOnly;
     setFlipping(cred.credentialId);
     // Optimistic: the row is patched first so the badge does not lag a network
@@ -72,7 +75,10 @@ const toggleReadOnly = async (cred: BucketCredential) => {
     flip(next);
     try {
       await setBucketCredentialReadOnly(owner, volume, cred.credentialId, next, backend);
-      showNotice('success', next ? t('credentials.nowReadOnly', 'Credential Is Now Read-Only.') : t('credentials.nowReadWrite', 'Credential Can Now Write.'));
+      showNotice(
+        'success',
+        next ? t('credentials.nowReadOnly', 'Credential Is Now Read-Only.') : t('credentials.nowReadWrite', 'Credential Can Now Write.'),
+      );
     } catch (error) {
       flip(cred.readOnly);
       showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToUpdateCredential', 'Failed To Update Credential.'));
@@ -104,7 +110,14 @@ const toggleReadOnly = async (cred: BucketCredential) => {
         {t('credentials.hint', 'Each Credential Unlocks Only This Bucket. Use The Generated Username And Password As WebDAV Basic Auth.')}
       </p>
       <div className="space-y-3">
-        <CredentialCreateForm owner={owner} volume={volume} server={false} backend={backend} showNotice={showNotice} onCreated={handleCreated} />
+        <CredentialCreateForm
+          owner={owner}
+          volume={volume}
+          server={false}
+          backend={backend}
+          showNotice={showNotice}
+          onCreated={handleCreated}
+        />
         <div className="border-t border-[var(--color-border)] pt-3 space-y-2">
           <p className="text-sm font-medium text-[var(--color-text-primary)]">{t('credentials.serverTitle', 'Server Credentials')}</p>
           <CredentialCreateForm owner={owner} volume={volume} server backend={backend} showNotice={showNotice} onCreated={handleCreated} />
@@ -112,8 +125,18 @@ const toggleReadOnly = async (cred: BucketCredential) => {
       </div>
       {lastCreated && (
         <div className="mt-4 space-y-2">
-          <ReadOnlyField label={t('credentials.newUsername', 'New Username')} value={lastCreated.username} showCopy copyLabel={t('common.copyToClipboard', 'Copy To Clipboard')} />
-          <ReadOnlyField label={t('credentials.newPassword', 'New Password (Copy Once)')} value={lastCreated.password} showCopy copyLabel={t('common.copyToClipboard', 'Copy To Clipboard')} />
+          <ReadOnlyField
+            label={t('credentials.newUsername', 'New Username')}
+            value={lastCreated.username}
+            showCopy
+            copyLabel={t('common.copyToClipboard', 'Copy To Clipboard')}
+          />
+          <ReadOnlyField
+            label={t('credentials.newPassword', 'New Password (Copy Once)')}
+            value={lastCreated.password}
+            showCopy
+            copyLabel={t('common.copyToClipboard', 'Copy To Clipboard')}
+          />
           {lastCreated.isServer && <Badge variant="info">{t('credentials.serverBadge', 'Server Credential · Never Expires')}</Badge>}
           {lastCreated.readOnly && <Badge variant="info">{t('credentials.readOnlyBadge', 'Read-Only Access')}</Badge>}
         </div>

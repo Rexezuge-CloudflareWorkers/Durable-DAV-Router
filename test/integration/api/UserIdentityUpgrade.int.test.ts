@@ -2,33 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import { applyMigrations, applyMigrationsAfter, applyMigrationsUpTo, migrationFiles } from '../helpers/migrations';
 
-
 const IDENTITY = '0004_router_user_identity.sql';
 
 /**
- * Migration 0004: the email address stops being the user identifier.
- *
- * Before it, `users.email` was the primary key *and* the ownership key of the
- * router's only user-scoped table, so an address could not be changed:
- * `router_backends.owner_email` carries `ON DELETE CASCADE` on `users(email)`.
- * Rewriting the address would either trip that foreign key or, once repointed,
- * cascade the user's registered backends out of the database.
- *
- * D1 cannot use SQLite's `PRAGMA foreign_keys = OFF` escape hatch — every
- * statement runs in an implicit transaction — so rebuilding the parent table is
- * unrecoverable, exactly as migrations 0002 and 0003 document. The fix is
- * therefore additive: `users.email` becomes a frozen *anchor* and a stable
- * `users.id` becomes the identity.
- *
- * These tests apply the migrations to a **seeded** database, because every
- * property worth asserting here is invisible on an empty one — the previous
- * "apply to an empty DB" test could not have detected a cascade wipe, a lost
- * row, or a failed backfill.
- *
- * Each test seeds its own uniquely-named accounts. The D1 database is shared
- * across the tests in a file and the migration helper is idempotent, so a fixed
- * fixture would let one test's deletes decide another's outcome.
- */
+Migration 0004: the email address stops being the user identifier.
+
+Before it, `users.email` was the primary key *and* the ownership key of the
+router's only user-scoped table, so an address could not be changed:
+`router_backends.owner_email` carries `ON DELETE CASCADE` on `users(email)`.
+Rewriting the address would either trip that foreign key or, once repointed,
+cascade the user's registered backends out of the database.
+
+D1 cannot use SQLite's `PRAGMA foreign_keys = OFF` escape hatch — every
+statement runs in an implicit transaction — so rebuilding the parent table is
+unrecoverable, exactly as migrations 0002 and 0003 document. The fix is
+therefore additive: `users.email` becomes a frozen *anchor* and a stable
+`users.id` becomes the identity.
+
+These tests apply the migrations to a **seeded** database, because every
+property worth asserting here is invisible on an empty one — the previous
+"apply to an empty DB" test could not have detected a cascade wipe, a lost
+row, or a failed backfill.
+
+Each test seeds its own uniquely-named accounts. The D1 database is shared
+across the tests in a file and the migration helper is idempotent, so a fixed
+fixture would let one test's deletes decide another's outcome.
+*/
 describe('migration 0004 decouples the identifier from the address', () => {
   type TestEnv = Record<string, unknown> & { DB: D1Database };
   const db = (): D1Database => (env as unknown as TestEnv).DB;
@@ -57,25 +56,25 @@ describe('migration 0004 decouples the identifier from the address', () => {
   }
 
   /**
-   * Whether 0004 has run yet.
-   *
-   * The database is shared across the tests in a file and the migration helper
-   * is idempotent, so a test cannot assume which side of the boundary it starts
-   * on. Seeding has to adapt: a row written *before* 0004 legitimately has no
-   * `id`/`current_email`/`owner_user_id` (the backfill is what supplies them),
-   * while a row written after must carry them, exactly as the DAOs do.
-   */
+  Whether 0004 has run yet.
+  
+  The database is shared across the tests in a file and the migration helper
+  is idempotent, so a test cannot assume which side of the boundary it starts
+  on. Seeding has to adapt: a row written *before* 0004 legitimately has no
+  `id`/`current_email`/`owner_user_id` (the backfill is what supplies them),
+  while a row written after must carry them, exactly as the DAOs do.
+  */
   async function isUpgraded(): Promise<boolean> {
     const users = await db().prepare('PRAGMA table_info(users)').all<{ name: string }>();
     return (users.results ?? []).some((c) => c.name === 'id');
   }
 
   /**
-   * Seed two accounts with backends under their own addresses.
-   *
-   * A slug is repeated across both accounts, so ownership is proven to be the id
-   * rather than "the only slug that matched".
-   */
+  Seed two accounts with backends under their own addresses.
+  
+  A slug is repeated across both accounts, so ownership is proven to be the id
+  rather than "the only slug that matched".
+  */
   async function seedAccounts(tag: string): Promise<{ owner: string; other: string; ids: string[] }> {
     const t = now();
     const owner = uniq(`${tag}-owner`);
@@ -128,9 +127,9 @@ describe('migration 0004 decouples the identifier from the address', () => {
   }
 
   /**
-   * Ids only, and no `owner_user_id` column in the projection: this is also used
-   * *before* 0004 has run, where that column does not exist yet.
-   */
+  Ids only, and no `owner_user_id` column in the projection: this is also used
+  *before* 0004 has run, where that column does not exist yet.
+  */
   async function backendIds(ownerEmail: string): Promise<string[]> {
     const result = await db()
       .prepare('SELECT id FROM router_backends WHERE owner_email = ? ORDER BY id')
@@ -276,21 +275,18 @@ describe('migration 0004 decouples the identifier from the address', () => {
     await applyMigrations(db());
     const lookups = ['SELECT * FROM users WHERE id = ?', 'SELECT * FROM users WHERE current_email = ?'];
     for (const sql of lookups) {
-      const plan = await db()
-        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
-        .bind('usr_whatever')
-        .all<{ detail: string }>();
+      const plan = await db().prepare(`EXPLAIN QUERY PLAN ${sql}`).bind('usr_whatever').all<{ detail: string }>();
       expect((plan.results ?? []).map((r) => r.detail).join(' | ')).toMatch(/USING INDEX/);
     }
   });
 
   /**
-   * The behaviour this migration is for. Before it, an address was the account,
-   * so a new address meant a new, empty one and the user's backends became
-   * unreachable. The ops path is `scripts/change-email.ts`; the three statements
-   * below are the ones it runs, in the same order — claim first so the user is
-   * never locked out, revoke last.
-   */
+  The behaviour this migration is for. Before it, an address was the account,
+  so a new address meant a new, empty one and the user's backends became
+  unreachable. The ops path is `scripts/change-email.ts`; the three statements
+  below are the ones it runs, in the same order — claim first so the user is
+  never locked out, revoke last.
+  */
   it('keeps id-keyed backends reachable after the account changes address', async () => {
     await applyMigrations(db());
     const seed = await seedAccounts('change');
@@ -365,10 +361,7 @@ describe('migration 0004 decouples the identifier from the address', () => {
       .bind(movedTo, original?.id, t)
       .run();
     await db().prepare('UPDATE users SET current_email = ?, updated_at = ? WHERE id = ?').bind(movedTo, t, original?.id).run();
-    await db()
-      .prepare('UPDATE user_emails SET is_verified = 0 WHERE user_id = ? AND email != ?')
-      .bind(original?.id, movedTo)
-      .run();
+    await db().prepare('UPDATE user_emails SET is_verified = 0 WHERE user_id = ? AND email != ?').bind(original?.id, movedTo).run();
 
     // 2. The new holder signs in with the released address. Anchoring on it
     //    would collide with the previous holder's primary key, so the opaque
@@ -379,7 +372,9 @@ describe('migration 0004 decouples the identifier from the address', () => {
       .bind(`anchor-${hex(16)}@users.invalid`, t, nextHolder, seed.owner)
       .run();
     await db()
-      .prepare('INSERT INTO user_emails (email, user_id, is_verified, created_at) VALUES (?, ?, 1, ?) ON CONFLICT(email) DO UPDATE SET user_id = excluded.user_id, is_verified = excluded.is_verified')
+      .prepare(
+        'INSERT INTO user_emails (email, user_id, is_verified, created_at) VALUES (?, ?, 1, ?) ON CONFLICT(email) DO UPDATE SET user_id = excluded.user_id, is_verified = excluded.is_verified',
+      )
       .bind(seed.owner, nextHolder, t)
       .run();
 

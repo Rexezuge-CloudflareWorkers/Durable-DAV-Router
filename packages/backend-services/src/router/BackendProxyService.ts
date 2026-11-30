@@ -109,13 +109,13 @@ function filterProxiedResponseHeaders(incoming: Headers): Headers {
 }
 
 /**
- * The three fields routing needs from a backend.
- *
- * Not `RouterBackendRow`. Routing reads nothing else, and typing these helpers as
- * the full row meant every caller that only had the shape it actually needed had
- * to assert it was the whole thing — which is a promise the type system then
- * cannot check and no reader can believe.
- */
+The three fields routing needs from a backend.
+
+Not `RouterBackendRow`. Routing reads nothing else, and typing these helpers as
+the full row meant every caller that only had the shape it actually needed had
+to assert it was the whole thing — which is a promise the type system then
+cannot check and no reader can believe.
+*/
 interface RoutableBackend {
   /**
   Absent only on a row written before identities existed; the slug stands in.
@@ -126,9 +126,7 @@ interface RoutableBackend {
 }
 
 type BackendResolution =
-  | { kind: 'single'; backend: RoutableBackend }
-  | { kind: 'not-found' }
-  | { kind: 'ambiguous'; backends: RoutableBackend[] };
+  { kind: 'single'; backend: RoutableBackend } | { kind: 'not-found' } | { kind: 'ambiguous'; backends: RoutableBackend[] };
 
 function resolveBackend(backends: RoutableBackend[], explicitSlug?: string | null): BackendResolution {
   // Trim before testing for presence: a whitespace-only selector is an absent
@@ -180,13 +178,13 @@ function joinBackendUrlWithoutSelector(baseUrl: string, pathname: string, search
 }
 
 /**
- * Methods that never carry a request body.
- *
- * One definition for both proxy planes. `OPTIONS` belongs here because it is a
- * `SUPPORT_METHODS` member and a capability probe — the JSON management forwarder
- * in `apps/api` carried a two-element copy of this set that omitted it, and two
- * implementations of one question is how the copies drift.
- */
+Methods that never carry a request body.
+
+One definition for both proxy planes. `OPTIONS` belongs here because it is a
+`SUPPORT_METHODS` member and a capability probe — the JSON management forwarder
+in `apps/api` carried a two-element copy of this set that omitted it, and two
+implementations of one question is how the copies drift.
+*/
 const BODYLESS_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function bodylessMethods(): ReadonlySet<string> {
@@ -246,7 +244,6 @@ export {
   resolveBackend,
   fetchWithTimeout,
   getProxyTimeoutMs,
-  
   stripSlashes,
   safeUrl,
 };

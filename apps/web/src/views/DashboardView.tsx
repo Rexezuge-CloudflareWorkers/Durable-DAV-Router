@@ -66,10 +66,7 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
    * whose parent holds no buckets stay top-level rather than disappearing.
    */
   const replicaOfBySlug = useMemo(() => buildReplicaOfMap(data?.backends ?? []), [data]);
-  const sections = useMemo(
-    () => groupVolumeSections([...grouped], replicaOfBySlug),
-    [grouped, replicaOfBySlug],
-  );
+  const sections = useMemo(() => groupVolumeSections([...grouped], replicaOfBySlug), [grouped, replicaOfBySlug]);
 
   /**
   Client-side filter over the one response this page already has. A replica
@@ -79,7 +76,8 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
   const filteredSections = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return sections;
-    const matches = (v: AggregatedVolume) => v.fullName.toLowerCase().includes(needle) || (v.description ?? '').toLowerCase().includes(needle);
+    const matches = (v: AggregatedVolume) =>
+      v.fullName.toLowerCase().includes(needle) || (v.description ?? '').toLowerCase().includes(needle);
     return sections
       .map((section): VolumeSection | null => {
         const rows = section.rows.filter(matches);
@@ -244,11 +242,11 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
             }
           />
         ) : filteredSections.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[var(--color-text-secondary)]">{t('dashboard.noMatches', 'No Buckets Match Your Search.')}</p>
+          <p className="py-6 text-center text-sm text-[var(--color-text-secondary)]">
+            {t('dashboard.noMatches', 'No Buckets Match Your Search.')}
+          </p>
         ) : (
-          <div className="space-y-6">
-            {filteredSections.map((section) => renderSection(section, false))}
-          </div>
+          <div className="space-y-6">{filteredSections.map((section) => renderSection(section, false))}</div>
         )}
       </Card>
     </AppPage>

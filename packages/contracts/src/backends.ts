@@ -2,9 +2,9 @@ import { defineContract, defineEndpoint } from '@rexezuge/contracts';
 import { z } from 'zod';
 
 /**
- * A registered backend, as the API reports it (camelCase: the database row is snake_case and the router translates
- * in exactly one place).
- */
+A registered backend, as the API reports it (camelCase: the database row is snake_case and the router translates
+in exactly one place).
+*/
 const backendSchema = z.object({
   slug: z.string(),
   baseUrl: z.string(),

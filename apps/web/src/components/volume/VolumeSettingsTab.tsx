@@ -46,14 +46,17 @@ export function VolumeSettingsTab({
     loading,
     patch: patchDetail,
     reload,
-  } = useAsyncLoad(async () => {
-    const loaded = await loadVolume(owner, volume, backend);
-    onUpdated(loaded);
-    return loaded;
-  }, {
-    reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
-    onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadVolumes', 'Failed To Load Volumes.')),
-  });
+  } = useAsyncLoad(
+    async () => {
+      const loaded = await loadVolume(owner, volume, backend);
+      onUpdated(loaded);
+      return loaded;
+    },
+    {
+      reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
+      onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadVolumes', 'Failed To Load Volumes.')),
+    },
+  );
 
   const dirty = detail !== undefined && description.trim() !== (detail.description ?? '');
 
@@ -150,14 +153,7 @@ export function VolumeSettingsTab({
       </Card>
 
       {detail && (
-        <HrefPrefixModeCard
-          owner={owner}
-          volume={volume}
-          detail={detail}
-          showNotice={showNotice}
-          onUpdated={onUpdated}
-          backend={backend}
-        />
+        <HrefPrefixModeCard owner={owner} volume={volume} detail={detail} showNotice={showNotice} onUpdated={onUpdated} backend={backend} />
       )}
 
       {/*
@@ -169,14 +165,7 @@ export function VolumeSettingsTab({
        does not own this bucket never gets here. Outside the gate the two 404s
        would be indistinguishable and the skew notice would mask a real one.
        */}
-      {detail && (
-        <VolumeReplicationCard
-          owner={owner}
-          volume={volume}
-          showNotice={showNotice}
-          backend={backend}
-        />
-      )}
+      {detail && <VolumeReplicationCard owner={owner} volume={volume} showNotice={showNotice} backend={backend} />}
 
       <VolumeCredentialsCard owner={owner} volume={volume} showNotice={showNotice} backend={backend} />
 

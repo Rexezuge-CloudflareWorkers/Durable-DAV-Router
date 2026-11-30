@@ -38,7 +38,6 @@ catalog:
   '@rexezuge/d1': 1.21.0
   '@rexezuge/errors': 1.21.0
   '@rexezuge/http': 1.21.0
-  '@rexezuge/i18n': 1.21.0
   '@rexezuge/identity': 1.21.0
   '@rexezuge/runtime': 1.21.0
   '@rexezuge/shared': 1.21.0

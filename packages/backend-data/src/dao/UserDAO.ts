@@ -2,14 +2,14 @@ import { UserDAO as SdkUserDAO, newAccountId, newAnchor } from '@rexezuge/identi
 import type { UserRow } from '@rexezuge/identity';
 
 /**
- * Router `users` access: the SDK DAO plus the two router-only reads.
- *
- * Everything identity-shaped (`createUser`, `getByEmail`, `getById`,
- * `getByCurrentEmail`, `setCurrentEmail`, the anchor/id generators) lives in
- * `@rexezuge/identity`. What stays here is what the router alone needs:
- * `upsertUser`/`getByEmails` seed integration fixtures, and `newId`/`newAnchor`
- * are the historic names existing call sites use.
- */
+Router `users` access: the SDK DAO plus the two router-only reads.
+
+Everything identity-shaped (`createUser`, `getByEmail`, `getById`,
+`getByCurrentEmail`, `setCurrentEmail`, the anchor/id generators) lives in
+`@rexezuge/identity`. What stays here is what the router alone needs:
+`upsertUser`/`getByEmails` seed integration fixtures, and `newId`/`newAnchor`
+are the historic names existing call sites use.
+*/
 class UserDAO extends SdkUserDAO {
   public static newId(): string {
     return newAccountId();
@@ -40,7 +40,10 @@ class UserDAO extends SdkUserDAO {
     for (let i = 0; i < keys.length; i += 50) {
       const chunk = keys.slice(i, i + 50);
       const placeholders = chunk.map(() => '?').join(', ');
-      const result = await this.database.prepare(`SELECT * FROM users WHERE ${column} IN (${placeholders})`).bind(...chunk).all<UserRow>();
+      const result = await this.database
+        .prepare(`SELECT * FROM users WHERE ${column} IN (${placeholders})`)
+        .bind(...chunk)
+        .all<UserRow>();
       const rows = result.results ?? [];
       for (const row of rows) out.push(row);
     }
@@ -50,5 +53,4 @@ class UserDAO extends SdkUserDAO {
 
 export { UserDAO };
 
-
-export {type UserRow} from '@rexezuge/identity';
+export { type UserRow } from '@rexezuge/identity';

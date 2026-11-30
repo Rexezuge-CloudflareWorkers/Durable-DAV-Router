@@ -8,7 +8,7 @@ import { LanguageSettingsCard } from '../apps/web/src/components/settings/Langua
 import { TypeToConfirmModal } from '@rexezuge/web';
 
 vi.mock('react-i18next', () => ({
-  initReactI18next: { type: '3rdParty', init: () => undefined },
+  initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
     // Assertions read the inline Title-Case defaults, matching the existing SPA
     // component tests, so a missing bundle key fails visibly here rather than
@@ -28,9 +28,9 @@ afterEach(() => {
 });
 
 /**
- * `SpaViewRouter`'s gate is exercised through a rendered tree so the two
- * components below are exercised where they are actually used.
- */
+`SpaViewRouter`'s gate is exercised through a rendered tree so the two
+components below are exercised where they are actually used.
+*/
 describe('layout composition', () => {
   it('renders a notice bar with a status role for assistive tech', () => {
     render(
@@ -68,7 +68,7 @@ describe('layout composition', () => {
     // The credential password is shown exactly once and this button is the only
     // way to keep it, so the copy is the feature and its confirmation is what tells
     // the user it happened.
-    const writeText = vi.fn(async () => undefined);
+    const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     render(<ReadOnlyField label="Base URL" value="https://backend.example.com" showCopy copyLabel="Copy To Clipboard" />);
     const button = screen.getByRole('button', { name: /copy/i });
@@ -92,7 +92,9 @@ describe('layout composition', () => {
     // The card takes its list from the SPA's i18n module, which derives it from
     // the kit's support table; every option must have a catalog behind it.
     expect([...select.options].map((option) => option.value)).toEqual([...SUPPORTED_LOCALES]);
-    expect([...select.options].map((option) => option.textContent)).toEqual([...SUPPORTED_LOCALES].map((tag) => LocaleUtil.displayName(tag)));
+    expect([...select.options].map((option) => option.textContent)).toEqual(
+      [...SUPPORTED_LOCALES].map((tag) => LocaleUtil.displayName(tag)),
+    );
     fireEvent.change(select, { target: { value: 'de' } });
     expect(onChange).toHaveBeenCalledWith('de');
   });

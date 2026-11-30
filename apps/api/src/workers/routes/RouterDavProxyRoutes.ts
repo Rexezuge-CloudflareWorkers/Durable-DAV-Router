@@ -1,5 +1,17 @@
 import type { Hono } from 'hono';
-import { buildProxiedHeaders, forwardDavRequest, getCachedRoute, getProxyTimeoutMs, invalidateCachedRoute, invalidateCachedRouteIfPresent, joinBackendUrlWithoutSelector, parseDestinationVolume, probeCandidateBackends, putCachedRoute, stripSlashes } from '@durable-dav-router/backend-services/router';
+import {
+  buildProxiedHeaders,
+  forwardDavRequest,
+  getCachedRoute,
+  getProxyTimeoutMs,
+  invalidateCachedRoute,
+  invalidateCachedRouteIfPresent,
+  joinBackendUrlWithoutSelector,
+  parseDestinationVolume,
+  probeCandidateBackends,
+  putCachedRoute,
+  stripSlashes,
+} from '@durable-dav-router/backend-services/router';
 import type { BackendService, CachedRoute } from '@durable-dav-router/backend-services/router';
 import type { KvCache } from '@rexezuge/runtime';
 import { DatabaseError } from '@rexezuge/errors';
@@ -55,13 +67,13 @@ function toCachedRoute(backend: RoutableBackend): CachedRoute {
 }
 
 /**
- * Revalidate a cached entry against D1.
- *
- * Returns `unknown` — rather than throwing — for a genuine database fault, which
- * is what keeps an unverifiable entry from being treated as a disproven one.
- * `isMissingSchemaError` has already degraded to `null` inside `d1Read`, so a
- * `DatabaseError` reaching here means the read could not be completed at all.
- */
+Revalidate a cached entry against D1.
+
+Returns `unknown` — rather than throwing — for a genuine database fault, which
+is what keeps an unverifiable entry from being treated as a disproven one.
+`isMissingSchemaError` has already degraded to `null` inside `d1Read`, so a
+`DatabaseError` reaching here means the read could not be completed at all.
+*/
 async function revalidateCachedRoute(service: BackendService, cached: CachedRoute): Promise<RevalidationVerdict> {
   try {
     const current = await service.findBackendById(cached.backendId);
@@ -128,7 +140,7 @@ async function handleProxy(c: RouterContext, owner: string, volume: string, inne
       // volume resolves to the backend already cached, the entry was right and
       // every write would be churn. That is what used to happen on each of those
       // 404s: a delete followed by a put of the identical value, forever.
-      await res.body?.cancel().catch(() => undefined);
+      await res.body?.cancel().catch(() => {});
       if (!REPLAY_SAFE_METHODS.has(method)) {
         // The origin is authoritative for this request; evict so the *next*
         // one re-resolves, but do not replay this request against a second
@@ -274,7 +286,9 @@ function registerRouterDavProxyRoutes(app: App): void {
   app.on(methods, '/:owner/:volume/*', async (c) =>
     handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', innerPathOf(c.req.url), endsWithSlash(c.req.url)),
   );
-  app.on(methods, '/:owner/:volume', async (c) => handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', '', endsWithSlash(c.req.url)));
+  app.on(methods, '/:owner/:volume', async (c) =>
+    handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', '', endsWithSlash(c.req.url)),
+  );
 
   // The DAV handlers above are registered per-method, so a WebDAV path reached
   // with any other method (`POST`, `PATCH`, `TRACE`, …) matched no route at all
@@ -288,10 +302,10 @@ function registerRouterDavProxyRoutes(app: App): void {
 }
 
 /**
- * The inner sub-path, derived from encoded segments so `%20` and unicode names
- * survive verbatim. `c.req.param` values are decoded and cannot be used for
- * prefix slicing — a name containing `/` would be re-split here.
- */
+The inner sub-path, derived from encoded segments so `%20` and unicode names
+survive verbatim. `c.req.param` values are decoded and cannot be used for
+prefix slicing — a name containing `/` would be re-split here.
+*/
 function innerPathOf(url: string): string {
   const segments = new URL(url).pathname.split('/');
   const rest = segments.length > 3 ? segments.slice(3).join('/') : '';

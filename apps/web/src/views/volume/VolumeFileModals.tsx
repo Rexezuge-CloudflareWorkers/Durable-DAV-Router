@@ -83,7 +83,12 @@ function VolumeFileModals({
         />
       )}
       {preview && (
-        <ModalShell onClose={onClosePreview} widthClass="w-full max-w-2xl max-h-[82vh] overflow-hidden mx-4" ariaLabel={preview.entry.name} closeLabel={t('common.close', 'Close')}>
+        <ModalShell
+          onClose={onClosePreview}
+          widthClass="w-full max-w-2xl max-h-[82vh] overflow-hidden mx-4"
+          ariaLabel={preview.entry.name}
+          closeLabel={t('common.close', 'Close')}
+        >
           <ModalHeader title={preview.entry.name} />
           <ModalBody>
             {preview.text === null ? (

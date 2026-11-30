@@ -2,10 +2,10 @@ import { defineContract, defineEndpoint } from '@rexezuge/contracts';
 import { z } from 'zod';
 
 /**
- * A bucket as the owning backend reports it. The router relays the backend's JSON unreshaped, so every schema here
- * is loose: the fields the SPA reads are typed, and anything else the backend adds rides through untouched.
- * `hrefPrefixMode` is optional because a backend predating the setting omits it, which reads as `base`.
- */
+A bucket as the owning backend reports it. The router relays the backend's JSON unreshaped, so every schema here
+is loose: the fields the SPA reads are typed, and anything else the backend adds rides through untouched.
+`hrefPrefixMode` is optional because a backend predating the setting omits it, which reads as `base`.
+*/
 const volumeSchema = z.looseObject({
   owner: z.string(),
   name: z.string(),
@@ -25,9 +25,9 @@ const aggregatedVolumeSchema = volumeSchema.extend({
 });
 
 /**
- * One backend's outcome in the fan-out. A backend being down is the normal state of a self-hosted deployment, so a
- * failure is an entry here with the upstream status, not an error response.
- */
+One backend's outcome in the fan-out. A backend being down is the normal state of a self-hosted deployment, so a
+failure is an entry here with the upstream status, not an error response.
+*/
 const backendHealthSchema = z.object({
   slug: z.string(),
   ok: z.boolean(),

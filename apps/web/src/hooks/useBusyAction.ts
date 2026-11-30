@@ -23,7 +23,7 @@ function useBusyAction(): {
   // the newest run clears `busy`.
   const generation = useRef(0);
 
-  const run = useCallback(async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
+  const run = useCallback(async <T>(action: () => Promise<T>): Promise<T | undefined> => {
     const mine = ++generation.current;
     setBusy(true);
     try {

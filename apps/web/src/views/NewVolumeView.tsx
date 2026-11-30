@@ -10,7 +10,6 @@ import { Checkbox, FieldHint } from '../components/ui/Fields';
 import { BreadcrumbBar } from '../components/layout/BreadcrumbBar';
 import { AppPage, PageHeaderCard, Button, Card, CardHeader, CardTitle, Input, Label, Select } from '@rexezuge/web';
 
-
 export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   type OwnerState =
     { status: 'idle' } | { status: 'loading' } | { status: 'ready'; username: string } | { status: 'missing' } | { status: 'error' };

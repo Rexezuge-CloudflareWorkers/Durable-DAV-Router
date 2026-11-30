@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { clampPage, clampPageSize, hasNextPage, pageCountFor } from '../apps/web/src/lib/davPage';
 
 /**
- * `?page=` and `?limit=` are user-supplied, so the clamps are the trust
- * boundary, not defensive decoration. These assert they hold for the shapes a
- * hand-edited URL can produce.
- *
- * The same arithmetic is enforced server-side in Durable-DAV
- * (`packages/dav-store/src/listing.ts`). It is duplicated here rather than
- * imported because the router reaches a backend over HTTP and links to no
- * server source, so these cases are the only local proof the client's copy
- * behaves.
- */
+`?page=` and `?limit=` are user-supplied, so the clamps are the trust
+boundary, not defensive decoration. These assert they hold for the shapes a
+hand-edited URL can produce.
+
+The same arithmetic is enforced server-side in Durable-DAV
+(`packages/dav-store/src/listing.ts`). It is duplicated here rather than
+imported because the router reaches a backend over HTTP and links to no
+server source, so these cases are the only local proof the client's copy
+behaves.
+*/
 describe('page size clamping', () => {
   it('accepts the offered sizes unchanged', () => {
     for (const size of [50, 100, 250]) {

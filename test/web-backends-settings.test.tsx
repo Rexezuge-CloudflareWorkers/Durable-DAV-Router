@@ -30,13 +30,13 @@ vi.mock('../apps/web/src/services/backendService', () => backendService);
 import { BackendsSettingsCard } from '../apps/web/src/components/settings/BackendsSettingsCard';
 
 /**
- * A registered backend.
- *
- * `lastStatus`/`lastSeenAt` are the liveness fields this card now reports, and
- * they are epoch *seconds* (`BackendService.recordProbe` writes
- * `getCurrentUnixTimestampInSeconds`), so a fixture in milliseconds would render
- * a date in 1970 and make a units mistake look like a formatting one.
- */
+A registered backend.
+
+`lastStatus`/`lastSeenAt` are the liveness fields this card now reports, and
+they are epoch *seconds* (`BackendService.recordProbe` writes
+`getCurrentUnixTimestampInSeconds`), so a fixture in milliseconds would render
+a date in 1970 and make a units mistake look like a formatting one.
+*/
 function backend(overrides: Partial<RouterBackend> = {}): RouterBackend {
   return {
     slug: 'office',
@@ -59,9 +59,9 @@ const probe = {
 };
 
 /**
- * Renders the card with a route table, so the `/backends/new` link and the
- * navigation it performs are both real rather than asserted on the handler.
- */
+Renders the card with a route table, so the `/backends/new` link and the
+navigation it performs are both real rather than asserted on the handler.
+*/
 function renderCard() {
   const showNotice = vi.fn();
   const utils = render(
@@ -172,7 +172,10 @@ describe('BackendsSettingsCard', () => {
   it('names the backend in the confirmation', async () => {
     // Two backends in a list, one Delete each: the dialog has to say which one,
     // or confirming the wrong row's is indistinguishable from the right one.
-    backendService.listBackends.mockResolvedValue([backend(), backend({ slug: 'home', displayName: 'Home', baseUrl: 'https://home.example.com' })]);
+    backendService.listBackends.mockResolvedValue([
+      backend(),
+      backend({ slug: 'home', displayName: 'Home', baseUrl: 'https://home.example.com' }),
+    ]);
     renderCard();
     await screen.findByText('Home (home)');
     const [firstDelete] = screen.getAllByRole('button', { name: 'Delete' });

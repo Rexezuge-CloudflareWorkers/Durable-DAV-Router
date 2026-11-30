@@ -1,5 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError, DatabaseError, DefaultInternalServerError, ForbiddenError, InternalServerError, MethodNotAllowedError, NotFoundError, PayloadTooLargeError, RateLimitedError, ServiceError, UnauthorizedError } from '@rexezuge/errors';
+import { describe, expect, it } from 'vitest';
+import {
+  BadRequestError,
+  ConflictError,
+  DatabaseError,
+  DefaultInternalServerError,
+  ForbiddenError,
+  InternalServerError,
+  MethodNotAllowedError,
+  NotFoundError,
+  PayloadTooLargeError,
+  RateLimitedError,
+  ServiceError,
+  UnauthorizedError,
+} from '@rexezuge/errors';
 
 describe('ServiceError hierarchy', () => {
   // Each error's status and Type string are part of the wire contract: the SPA

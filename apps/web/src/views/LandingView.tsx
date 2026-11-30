@@ -56,7 +56,9 @@ export function LandingView() {
 function Feature({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
   return (
     <Card className="text-left">
-      <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-surface-3)] text-[var(--color-accent)]">{icon}</span>
+      <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-surface-3)] text-[var(--color-accent)]">
+        {icon}
+      </span>
       <h2 className="mb-1 text-base font-semibold text-[var(--color-text-primary)]">{title}</h2>
       <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">{description}</p>
     </Card>

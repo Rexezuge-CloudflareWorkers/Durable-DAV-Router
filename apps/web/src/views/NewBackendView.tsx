@@ -103,21 +103,12 @@ export function NewBackendView({ showNotice }: { showNotice: (kind: 'success' | 
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="new-backend-name">{t('backends.displayName', 'Display Name (Optional)')}</Label>
-              <Input
-                id="new-backend-name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                autoComplete="off"
-              />
+              <Input id="new-backend-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoComplete="off" />
               <FieldHint>{t('backends.displayNameHint', 'Shown Instead Of The Slug In Settings And Bucket Cards.')}</FieldHint>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="new-backend-replica-of">{t('backends.replicaOf', 'Replica Of')}</Label>
-              <Select
-                id="new-backend-replica-of"
-                value={replicaOf}
-                onChange={(e) => setReplicaOf(e.target.value)}
-              >
+              <Select id="new-backend-replica-of" value={replicaOf} onChange={(e) => setReplicaOf(e.target.value)}>
                 <option value="">{t('backends.liveBackend', 'Live Backend')}</option>
                 {replicaOptions.map((option) => (
                   <option key={option.slug} value={option.slug}>

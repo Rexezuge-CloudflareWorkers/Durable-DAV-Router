@@ -30,7 +30,9 @@ export default function SpaApp() {
   return (
     <div className="min-h-screen bg-[var(--color-surface-base)] text-[var(--color-text-primary)]">
       <Header userEmail={user?.email ?? null} />
-      {notice && <NoticeBar notice={notice} statusLabels={{ success: t('common.success', 'Success'), error: t('common.error', 'Error') }} />}
+      {notice && (
+        <NoticeBar notice={notice} statusLabels={{ success: t('common.success', 'Success'), error: t('common.error', 'Error') }} />
+      )}
 
       <SpaViewRouter
         user={user}

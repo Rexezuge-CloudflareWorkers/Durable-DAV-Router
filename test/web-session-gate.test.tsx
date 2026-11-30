@@ -10,7 +10,7 @@ import { currentUserClient } from '../apps/web/src/services/userService';
 import type { CurrentUser } from '../apps/web/src/types';
 
 vi.mock('react-i18next', () => ({
-  initReactI18next: { type: '3rdParty', init: () => undefined },
+  initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
     t: (_key: string, fallback: string) => fallback,
   }),

@@ -5,19 +5,19 @@ import { ENV, ORIGIN, call, fakeContext, fakeDb, installRouterFetchStub, stubApp
 installRouterFetchStub();
 
 /**
- * Security headers, as the kit's `createApiApp` applies them: on every response (a 401, a 404, a 429 included), `no-store`
- * on `/user/*`, the strict CSP on the HTML shell only. The kit owns the middleware, so this asserts what the router wired
- * up (`sensitivePaths`, the shell) rather than the kit's own unit tests.
- */
+Security headers, as the kit's `createApiApp` applies them: on every response (a 401, a 404, a 429 included), `no-store`
+on `/user/*`, the strict CSP on the HTML shell only. The kit owns the middleware, so this asserts what the router wired
+up (`sensitivePaths`, the shell) rather than the kit's own unit tests.
+*/
 describe('security headers', () => {
-  const get = async (path: string, init: RequestInit = {}, env: Record<string, unknown> = ENV) => {
+  const get = async (path: string, { headers, env = ENV }: { headers?: Record<string, string>; env?: Record<string, unknown> } = {}) => {
     const { routes } = stubApp();
     const { db } = fakeDb();
-    return call(routes, `GET ${path}`, fakeContext({ env: { ...env, DB: db }, headers: init.headers as Record<string, string> | undefined }));
+    return call(routes, `GET ${path}`, fakeContext({ env: { ...env, DB: db }, headers }));
   };
 
   it('sets every baseline header, even on an error', async () => {
-    const res = await get('/nowhere/at/all/not-dav-plane', {}, { ...ENV, ENVIRONMENT: 'production' });
+    const res = await get('/nowhere/at/all/not-dav-plane', { env: { ...ENV, ENVIRONMENT: 'production' } });
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('x-request-id')).toBeTruthy();
@@ -38,7 +38,9 @@ describe('security headers', () => {
   it('marks /user/* no-store, on a failure too, and leaves the volume plane cacheable', async () => {
     expect((await get('/user/me')).headers.get('cache-control')).toBe('no-store');
     // A 401 is still a `/user/*` response, so it is not cacheable either.
-    const unauthenticated = await get('/user/me', {}, { ENVIRONMENT: 'production', TEAM_DOMAIN: 'https://t.example.com', POLICY_AUD: 'a' });
+    const unauthenticated = await get('/user/me', {
+      env: { ENVIRONMENT: 'production', TEAM_DOMAIN: 'https://t.example.com', POLICY_AUD: 'a' },
+    });
     expect(unauthenticated.status).toBe(401);
     expect(unauthenticated.headers.get('cache-control')).toBe('no-store');
     expect((await get('/health')).headers.get('cache-control')).toBeNull();

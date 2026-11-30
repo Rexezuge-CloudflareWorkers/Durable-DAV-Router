@@ -2,9 +2,9 @@ import { defineContract, defineEndpoint } from '@rexezuge/contracts';
 import { z } from 'zod';
 
 /**
- * The signed-in caller, as `GET /user/me` answers it. `email` is the account's current sign-in address (never the
- * frozen anchor) and `id` is the account key, the only value that survives an address change.
- */
+The signed-in caller, as `GET /user/me` answers it. `email` is the account's current sign-in address (never the
+frozen anchor) and `id` is the account key, the only value that survives an address change.
+*/
 const currentUserSchema = z.object({
   email: z.string(),
   id: z.string(),

@@ -2,50 +2,20 @@
   "extends": "@rexezuge/tooling/tsconfig/worker.json",
   "compilerOptions": {
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@durable-dav-router/backend-data": [
-        "../../packages/backend-data/src"
-      ],
-      "@durable-dav-router/backend-data/*": [
-        "../../packages/backend-data/src/*"
-      ],
-      "@durable-dav-router/backend-runtime": [
-        "../../packages/backend-runtime/src"
-      ],
-      "@durable-dav-router/backend-runtime/*": [
-        "../../packages/backend-runtime/src/*"
-      ],
-      "@durable-dav-router/backend-services": [
-        "../../packages/backend-services/src"
-      ],
-      "@durable-dav-router/backend-services/*": [
-        "../../packages/backend-services/src/*"
-      ],
-      "@durable-dav-router/contracts": [
-        "../../packages/contracts/src"
-      ],
-      "@durable-dav-router/shared": [
-        "../../packages/shared/src"
-      ],
-      "@durable-dav-router/shared/*": [
-        "../../packages/shared/src/*"
-      ],
-      "@durable-dav-router/webdav": [
-        "../../packages/webdav/src"
-      ],
-      "@durable-dav-router/webdav/*": [
-        "../../packages/webdav/src/*"
-      ]
+      "@/*": ["./src/*"],
+      "@durable-dav-router/backend-data": ["../../packages/backend-data/src"],
+      "@durable-dav-router/backend-data/*": ["../../packages/backend-data/src/*"],
+      "@durable-dav-router/backend-runtime": ["../../packages/backend-runtime/src"],
+      "@durable-dav-router/backend-runtime/*": ["../../packages/backend-runtime/src/*"],
+      "@durable-dav-router/backend-services": ["../../packages/backend-services/src"],
+      "@durable-dav-router/backend-services/*": ["../../packages/backend-services/src/*"],
+      "@durable-dav-router/contracts": ["../../packages/contracts/src"],
+      "@durable-dav-router/shared": ["../../packages/shared/src"],
+      "@durable-dav-router/shared/*": ["../../packages/shared/src/*"],
+      "@durable-dav-router/webdav": ["../../packages/webdav/src"],
+      "@durable-dav-router/webdav/*": ["../../packages/webdav/src/*"]
     }
   },
-  "include": [
-    "../../worker-configuration.d.ts",
-    "../../packages/backend-runtime/src/env.d.ts",
-    "src/**/*.ts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["../../worker-configuration.d.ts", "../../packages/backend-runtime/src/env.d.ts", "src/**/*.ts"],
+  "exclude": ["node_modules"]
 }

@@ -3,25 +3,25 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 /**
- * `initReactI18next` is included because the card pulls in `lib/format`, which
- * imports `i18n.ts`, and that module runs a real `i18n.use(initReactI18next).init`
- * at import time. `useTranslation` stays stubbed so assertions read the inline
- * default strings, the same convention the other SPA tests use.
- */
+`initReactI18next` is included because the card pulls in `lib/format`, which
+imports `i18n.ts`, and that module runs a real `i18n.use(initReactI18next).init`
+at import time. `useTranslation` stays stubbed so assertions read the inline
+default strings, the same convention the other SPA tests use.
+*/
 /**
- * A stable `t`, deliberately. The card's list effect lists `t` in its
- * dependency array (the house style across these components), so a `t` that is
- * a fresh closure on every render refetches the list after each optimistic
- * update and overwrites it with the server's stale row — which would make the
- * toggle tests pass or fail for reasons that have nothing to do with the code
- * under test. The other SPA tests here do not notice, because none of them
- * re-render after a write.
- */
+A stable `t`, deliberately. The card's list effect lists `t` in its
+dependency array (the house style across these components), so a `t` that is
+a fresh closure on every render refetches the list after each optimistic
+update and overwrites it with the server's stale row — which would make the
+toggle tests pass or fail for reasons that have nothing to do with the code
+under test. The other SPA tests here do not notice, because none of them
+re-render after a write.
+*/
 const translate = (key: string, fallback = key) => fallback;
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: translate }),
-  initReactI18next: { type: '3rdParty', init: () => undefined },
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 const listBucketCredentials = vi.fn();
@@ -40,16 +40,16 @@ import { VolumeCredentialsCard } from '../apps/web/src/components/volume/VolumeC
 import type { BucketCredential } from '../apps/web/src/types';
 
 /**
- * The read-only toggle in the per-bucket credentials card.
- *
- * The router enforces nothing here — the backend owns the flag — so what the
- * card can get wrong is narrower and specific: send the wrong value, drop the
- * `?backend=` selector, or show a state the backend did not confirm. Each test
- * below is one of those. The optimistic update is deliberately exercised on its
- * failure path, because a toggle that optimistically shows read-only and then
- * silently keeps showing it after the backend refused is worse than no toggle
- * at all: the owner would believe a restriction was in place that was not.
- */
+The read-only toggle in the per-bucket credentials card.
+
+The router enforces nothing here — the backend owns the flag — so what the
+card can get wrong is narrower and specific: send the wrong value, drop the
+`?backend=` selector, or show a state the backend did not confirm. Each test
+below is one of those. The optimistic update is deliberately exercised on its
+failure path, because a toggle that optimistically shows read-only and then
+silently keeps showing it after the backend refused is worse than no toggle
+at all: the owner would believe a restriction was in place that was not.
+*/
 
 function credential(overrides: Partial<BucketCredential> = {}): BucketCredential {
   return {
@@ -108,9 +108,7 @@ describe('credentials card: creating a read-only credential', () => {
     fireEvent.click(readOnlyCheckbox());
     fireEvent.click(createButton());
 
-    await waitFor(() =>
-      expect(createBucketCredential).toHaveBeenCalledWith('alice', 'photos', 'backup', undefined, true, false, 'office'),
-    );
+    await waitFor(() => expect(createBucketCredential).toHaveBeenCalledWith('alice', 'photos', 'backup', undefined, true, false, 'office'));
   });
 
   it('shows the copy-once password and the access level it was minted with', async () => {

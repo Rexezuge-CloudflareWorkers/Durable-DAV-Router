@@ -5,13 +5,13 @@ import path from 'node:path';
 import type { D1PreparedStatement, D1Queryable, D1Result } from '@rexezuge/d1';
 
 /**
- * A D1 binding backed by a real SQLite database with the repository's real migrations applied.
- *
- * `AGENTS.md` ("Test doubles must model the platform"): a hand-written double that interprets a handful of SQL shapes
- * agrees with the code that wrote it, so a wrong predicate looks right. This one is SQLite itself, so a constraint, a
- * collation, a foreign-key cascade or a `NOT NULL` behaves as it does in D1. String comparison is exact and
- * case-sensitive, as on D1.
- */
+A D1 binding backed by a real SQLite database with the repository's real migrations applied.
+
+`AGENTS.md` ("Test doubles must model the platform"): a hand-written double that interprets a handful of SQL shapes
+agrees with the code that wrote it, so a wrong predicate looks right. This one is SQLite itself, so a constraint, a
+collation, a foreign-key cascade or a `NOT NULL` behaves as it does in D1. String comparison is exact and
+case-sensitive, as on D1.
+*/
 class SqliteD1Statement implements D1PreparedStatement {
   constructor(
     private readonly db: DatabaseSync,
@@ -38,9 +38,9 @@ class SqliteD1Statement implements D1PreparedStatement {
 }
 
 function toParam(value: unknown): SQLInputValue {
-  if (value === undefined) return null;
-  if (typeof value === 'boolean') return value ? 1 : 0;
-  return value as SQLInputValue;
+  // D1 binds `undefined` as NULL and a boolean as 0/1.
+  const normalized = value === undefined ? null : typeof value === 'boolean' ? Number(value) : value;
+  return normalized as SQLInputValue;
 }
 
 interface SqliteD1 extends D1Queryable {

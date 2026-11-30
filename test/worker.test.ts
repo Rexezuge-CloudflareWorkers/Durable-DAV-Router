@@ -9,15 +9,15 @@ type Fetchable = { fetch: (request: Request, env: unknown, ctx: unknown) => Prom
 const worker = (): Fetchable => new DurableDavRouterWorker() as unknown as Fetchable;
 
 /**
- * A D1 binding with no rows.
- *
- * This was `{}`, which is not a database: reaching it produced
- * `this.database.prepare is not a function`, and the WebDAV proxy swallowed that
- * `TypeError` into an empty result set — so the "no backend for this owner"
- * answer these tests assert was, in the fixture, actually an *unavailable
- * database* reading as "not found". Now that a fault propagates, a faithful
- * empty result is modelled instead, which is what the assertions mean.
- */
+A D1 binding with no rows.
+
+This was `{}`, which is not a database: reaching it produced
+`this.database.prepare is not a function`, and the WebDAV proxy swallowed that
+`TypeError` into an empty result set — so the "no backend for this owner"
+answer these tests assert was, in the fixture, actually an *unavailable
+database* reading as "not found". Now that a fault propagates, a faithful
+empty result is modelled instead, which is what the assertions mean.
+*/
 const emptyDb = {
   prepare: () => ({
     bind: () => ({
@@ -36,7 +36,7 @@ const ENV = {
   POLICY_AUD: '',
 };
 
-const ctx = () => ({ waitUntil: (p: Promise<unknown>) => void p, passThroughOnException: () => undefined });
+const ctx = () => ({ waitUntil: (p: Promise<unknown>) => void p, passThroughOnException: () => {} });
 
 const call = (w: Fetchable, path: string, init?: RequestInit) =>
   w.fetch(new Request(`https://router.example.com${path}`, init), ENV, ctx());
@@ -112,7 +112,7 @@ describe('configuration validation runs once per isolate', () => {
   it('logs a warning for a malformed numeric var', async () => {
     // A bad numeric var silently becomes its default at request time, so the
     // only chance to report it is at startup.
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const w = new DurableDavRouterWorker() as unknown as { onRequest: (r: Request, e: unknown, c: unknown) => Promise<Response> };
     await withConfigProbe(w).onRequest(new Request('https://router.example.com/health'), { ...ENV, MAX_BACKENDS_PER_USER: 'lots' }, ctx());
     const first = spy.mock.calls.length;
@@ -123,14 +123,14 @@ describe('configuration validation runs once per isolate', () => {
   });
 
   it('says nothing for a clean configuration', async () => {
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const w = new DurableDavRouterWorker() as unknown as { onRequest: (r: Request, e: unknown, c: unknown) => Promise<Response> };
     await withConfigProbe(w).onRequest(new Request('https://router.example.com/health'), ENV, ctx());
     expect(spy.mock.calls.filter((c) => JSON.stringify(c).includes('config'))).toHaveLength(0);
   });
 
   it('never fails a request because validation threw', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const w = new DurableDavRouterWorker() as unknown as { onRequest: (r: Request, e: unknown, c: unknown) => Promise<Response> };
     // A hostile env shape (a getter that throws) must not take the worker down.
     const hostile = {
@@ -150,7 +150,7 @@ describe('uncaught errors', () => {
     // Auth has to succeed first, so the bypass env is used and the failure is
     // injected at the D1 layer the route actually reads. The thrown text names a
     // secret, so it must not reach the client.
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const w = worker();
     const explodingDb = {
       prepare: () => ({
@@ -187,12 +187,12 @@ describe('uncaught errors', () => {
 });
 
 describe('rate limiting is wired into the app', () => {
-  const asUser = async (w: Fetchable, db: unknown, email: string, path = '/user/me') =>
-    w.fetch(new Request(`https://router.example.com${path}`), { ...ENV, DB: db, DEV_AUTH_EMAIL: email }, ctx());
+  const asUser = async (w: Fetchable, db: unknown, email: string) =>
+    w.fetch(new Request('https://router.example.com/user/me'), { ...ENV, DB: db, DEV_AUTH_EMAIL: email }, ctx());
 
   it('applies a per-account bucket to /user/me', async () => {
     const w = worker();
-    const { db, } = fakeDb();
+    const { db } = fakeDb();
     const statuses: number[] = [];
     for (let i = 0; i < 130; i += 1) statuses.push((await asUser(w, db, 'test@example.com')).status);
     expect(statuses).toContain(429);
@@ -300,7 +300,7 @@ describe('AbstractEntrypointWorker contract', () => {
         return Promise.reject(new Error('boom'));
       }
     }
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const res = await (new Boom() as unknown as Fetchable).fetch(new Request('https://router.example.com/x'), ENV, ctx());
       expect(res.status).toBe(500);

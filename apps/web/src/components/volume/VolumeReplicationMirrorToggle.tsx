@@ -28,13 +28,7 @@ import { useTranslation } from 'react-i18next';
  * default *and* the safe-sounding one, which is not something an owner should
  * have to infer from an unlabelled box.
  */
-export function VolumeReplicationMirrorToggle({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
+export function VolumeReplicationMirrorToggle({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-1.5">

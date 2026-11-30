@@ -75,9 +75,7 @@ owned, and the backend answers `404` for a foreign volume too, so a caller who
 does not own the bucket never reaches this call. `VolumeSettingsTab` renders the
 card inside its `detail` gate for exactly that reason.
 */
-export type ReplicationSupport =
-  | { supported: false }
-  | { supported: true; replications: BucketReplication[]; allowedIntervals: number[] };
+export type ReplicationSupport = { supported: false } | { supported: true; replications: BucketReplication[]; allowedIntervals: number[] };
 
 /**
 The backend's base for one bucket's replications, with an optional suffix.
@@ -96,10 +94,7 @@ silently targets the wrong one) and the user sees an empty target list on a buck
 that has three.
 */
 function replicationUrl(owner: string, volume: string, suffix: string, backend?: string | null): string {
-  return withBackendSelector(
-    `/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}/replications${suffix}`,
-    backend,
-  );
+  return withBackendSelector(`/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}/replications${suffix}`, backend);
 }
 
 function replicationBase(owner: string, volume: string, backend?: string | null): string {
@@ -176,12 +171,7 @@ export async function updateReplication(
   return data.replication;
 }
 
-export async function deleteReplication(
-  owner: string,
-  volume: string,
-  replicationId: string,
-  backend?: string | null,
-): Promise<void> {
+export async function deleteReplication(owner: string, volume: string, replicationId: string, backend?: string | null): Promise<void> {
   await apiClient.delete<{ ok: boolean }>(replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend));
 }
 
@@ -232,12 +222,7 @@ export async function resolveReplicationConflict(
   backend?: string | null,
 ): Promise<boolean> {
   const data = await apiClient.post<{ resolved: boolean }>(
-    replicationUrl(
-      owner,
-      volume,
-      `/${encodeURIComponent(replicationId)}/conflicts/${encodeURIComponent(conflictId)}/resolve`,
-      backend,
-    ),
+    replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}/conflicts/${encodeURIComponent(conflictId)}/resolve`, backend),
     {},
   );
   return data.resolved;

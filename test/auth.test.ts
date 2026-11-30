@@ -27,14 +27,13 @@ describe('isValidEmailFormat', () => {
   });
 });
 
-
 /**
- * `/user/*` authentication is the kit's `accessAuth`, wired in `userAuthentication`. These tests drive the whole worker with
- * real signed Access tokens (the shared test key answers the JWKS), so what is asserted is what a request experiences:
- * the resolution order, the bypass allow-list, and the single 401 for every verification failure.
- */
+`/user/*` authentication is the kit's `accessAuth`, wired in `userAuthentication`. These tests drive the whole worker with
+real signed Access tokens (the shared test key answers the JWKS), so what is asserted is what a request experiences:
+the resolution order, the bypass allow-list, and the single 401 for every verification failure.
+*/
 type Fetchable = { fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> };
-const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException: () => undefined };
+const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => {}), passThroughOnException: () => {} };
 
 async function me(env: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Response> {
   const { db } = fakeDb();
@@ -59,7 +58,9 @@ describe('Access JWT', () => {
     const worker = new DurableDavRouterWorker() as unknown as Fetchable;
     const request = async () =>
       worker.fetch(
-        new Request('https://router.example.com/user/me', { headers: { 'Cf-Access-Jwt-Assertion': await token({ email: 'new@example.com' }) } }),
+        new Request('https://router.example.com/user/me', {
+          headers: { 'Cf-Access-Jwt-Assertion': await token({ email: 'new@example.com' }) },
+        }),
         { DB: db, ...PROD },
         ctx,
       );
@@ -123,7 +124,8 @@ describe('DEV_AUTH_EMAIL and DEMO_MODE bypasses', () => {
   });
 
   it('ignore an empty or whitespace value', async () => {
-    for (const value of ['', '   ']) expect((await me({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: value })).status, value).toBe(401);
+    for (const value of ['', ' '.repeat(3)])
+      expect((await me({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: value })).status, value).toBe(401);
   });
 });
 
@@ -132,11 +134,15 @@ describe('account resolution', () => {
     const { db } = fakeDb();
     ensureAccount(db.sqlite, 'old@example.com', 'usr_moved');
     db.sqlite.prepare('UPDATE users SET current_email = ? WHERE id = ?').run('new@example.com', 'usr_moved');
-    db.sqlite.prepare('INSERT INTO user_emails (email, user_id, is_verified, created_at) VALUES (?, ?, 1, 1)').run('new@example.com', 'usr_moved');
+    db.sqlite
+      .prepare('INSERT INTO user_emails (email, user_id, is_verified, created_at) VALUES (?, ?, 1, 1)')
+      .run('new@example.com', 'usr_moved');
     db.sqlite.prepare('UPDATE user_emails SET is_verified = 0 WHERE email = ?').run('old@example.com');
     const worker = new DurableDavRouterWorker() as unknown as Fetchable;
     const res = await worker.fetch(
-      new Request('https://router.example.com/user/me', { headers: { 'Cf-Access-Jwt-Assertion': await token({ email: 'new@example.com' }) } }),
+      new Request('https://router.example.com/user/me', {
+        headers: { 'Cf-Access-Jwt-Assertion': await token({ email: 'new@example.com' }) },
+      }),
       { DB: db, ...PROD },
       ctx,
     );

@@ -1,10 +1,10 @@
 import { applyMigrations } from './migrations';
 
 /**
- * Shared setup for Durable-DAV-Router integration tests (real D1 via `SELF.fetch`).
- * Auth is `DEV_AUTH_EMAIL`-based, so `/user/*` needs no credentials.
- * Backend WebDAV traffic is proxied; tests stub `fetch` for upstream calls.
- */
+Shared setup for Durable-DAV-Router integration tests (real D1 via `SELF.fetch`).
+Auth is `DEV_AUTH_EMAIL`-based, so `/user/*` needs no credentials.
+Backend WebDAV traffic is proxied; tests stub `fetch` for upstream calls.
+*/
 
 type TestEnv = Record<string, unknown> & { DB: D1Database };
 
@@ -13,13 +13,13 @@ export async function ensureAesSecret(_env: TestEnv): Promise<void> {
 }
 
 /**
- * Seed an account, stamping the migration-0004 identity columns.
- *
- * `id` and `current_email` are NOT NULL in practice, and a fixture that omits
- * them produces an account the registry cannot resolve — which reads as "the
- * user has no backends" rather than as a broken fixture. `email` stays the
- * anchor, so this matches the shape of a pre-0004 row and a post-0004 one alike.
- */
+Seed an account, stamping the migration-0004 identity columns.
+
+`id` and `current_email` are NOT NULL in practice, and a fixture that omits
+them produces an account the registry cannot resolve — which reads as "the
+user has no backends" rather than as a broken fixture. `email` stays the
+anchor, so this matches the shape of a pre-0004 row and a post-0004 one alike.
+*/
 export async function ensureUser(db: D1Database, email: string, id?: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const normalizedEmail = email.toLowerCase();

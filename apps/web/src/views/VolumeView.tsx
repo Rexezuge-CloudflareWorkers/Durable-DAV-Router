@@ -42,7 +42,13 @@ function cleanPath(raw: string | null): string {
 }
 
 // Thin composition root: routing + hook slices + presentational children.
-function VolumeView({ authorized, showNotice }: { authorized: boolean | null; showNotice: (kind: 'success' | 'error', message: string) => void }) {
+function VolumeView({
+  authorized,
+  showNotice,
+}: {
+  authorized: boolean | null;
+  showNotice: (kind: 'success' | 'error', message: string) => void;
+}) {
   const { owner = '', volume = '' } = useParams<{ owner: string; volume: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -59,7 +65,15 @@ function VolumeView({ authorized, showNotice }: { authorized: boolean | null; sh
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const { entries, status, refresh, crumbs, notice, consumeNotice, paging } = useVolumeFiles(owner, volume, path, authorized, backend, page, pageSize);
+  const { entries, status, refresh, crumbs, notice, consumeNotice, paging } = useVolumeFiles(
+    owner,
+    volume,
+    path,
+    authorized,
+    backend,
+    page,
+    pageSize,
+  );
   const mutations = useVolumeMutations(owner, volume, path, showNotice, refresh, backend);
 
   useEffect(() => {
@@ -206,9 +220,7 @@ function VolumeView({ authorized, showNotice }: { authorized: boolean | null; sh
         </AppPage>
       ) : (
         <AppPage>
-          <Card
-            className={cn('relative', dragging && 'ring-2 ring-[var(--color-accent)]/60')}
-          >
+          <Card className={cn('relative', dragging && 'ring-2 ring-[var(--color-accent)]/60')}>
             <div
               onDragOver={(event) => {
                 if (!event.dataTransfer.types.includes('Files')) return;

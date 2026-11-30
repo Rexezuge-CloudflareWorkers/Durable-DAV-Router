@@ -33,7 +33,10 @@ describe('backend + aggregated volume routes', () => {
     const { db } = fakeDb();
     const { routes } = stubApp();
     const env = { ...ENV, DB: db };
-    const created = await call(routes, 'POST /user/backends', fakeContext({
+    const created = await call(
+      routes,
+      'POST /user/backends',
+      fakeContext({
         method: 'POST',
         url: 'https://router.example.com/user/backends',
         env,
@@ -44,13 +47,22 @@ describe('backend + aggregated volume routes', () => {
     const list = await call(routes, 'GET /user/backends', fakeContext({ url: 'https://router.example.com/user/backends', env }));
     expect(list.status).toBe(200);
     expect(((await list.json()) as { backends: unknown[] }).backends).toHaveLength(1);
-    const one = await call(routes, 'GET /user/backends/:slug', fakeContext({ url: 'https://router.example.com/user/backends/office', env, params: { slug: 'office' } }),
+    const one = await call(
+      routes,
+      'GET /user/backends/:slug',
+      fakeContext({ url: 'https://router.example.com/user/backends/office', env, params: { slug: 'office' } }),
     );
     expect(one.status).toBe(200);
-    const missing = await call(routes, 'GET /user/backends/:slug', fakeContext({ url: 'https://router.example.com/user/backends/ghost', env, params: { slug: 'ghost' } }),
+    const missing = await call(
+      routes,
+      'GET /user/backends/:slug',
+      fakeContext({ url: 'https://router.example.com/user/backends/ghost', env, params: { slug: 'ghost' } }),
     );
     expect(missing.status).toBe(404);
-    const patched = await call(routes, 'PATCH /user/backends/:slug', fakeContext({
+    const patched = await call(
+      routes,
+      'PATCH /user/backends/:slug',
+      fakeContext({
         method: 'PATCH',
         url: 'https://router.example.com/user/backends/office',
         env,
@@ -59,7 +71,10 @@ describe('backend + aggregated volume routes', () => {
       }),
     );
     expect(patched.status).toBe(200);
-    const deleted = await call(routes, 'DELETE /user/backends/:slug', fakeContext({ method: 'DELETE', url: 'https://router.example.com/user/backends/office', env, params: { slug: 'office' } }),
+    const deleted = await call(
+      routes,
+      'DELETE /user/backends/:slug',
+      fakeContext({ method: 'DELETE', url: 'https://router.example.com/user/backends/office', env, params: { slug: 'office' } }),
     );
     expect(deleted.status).toBe(200);
   });
@@ -95,14 +110,20 @@ describe('backend + aggregated volume routes', () => {
         }),
     };
     const env = { ...ENV, DB: db, CACHE: kv };
-    await call(routes, 'POST /user/backends', fakeContext({
+    await call(
+      routes,
+      'POST /user/backends',
+      fakeContext({
         method: 'POST',
         url: 'https://router.example.com/user/backends',
         env,
         body: { slug: 'office', baseUrl: 'https://backend.example.com' },
       }),
     );
-    const patched = await call(routes, 'PATCH /user/backends/:slug', fakeContext({
+    const patched = await call(
+      routes,
+      'PATCH /user/backends/:slug',
+      fakeContext({
         method: 'PATCH',
         url: 'https://router.example.com/user/backends/office',
         env,
@@ -111,7 +132,10 @@ describe('backend + aggregated volume routes', () => {
       }),
     );
     expect(patched.status).toBe(200);
-    const deleted = await call(routes, 'DELETE /user/backends/:slug', fakeContext({ method: 'DELETE', url: 'https://router.example.com/user/backends/office', env, params: { slug: 'office' } }),
+    const deleted = await call(
+      routes,
+      'DELETE /user/backends/:slug',
+      fakeContext({ method: 'DELETE', url: 'https://router.example.com/user/backends/office', env, params: { slug: 'office' } }),
     );
     expect(deleted.status).toBe(200);
     expect([...store.keys()].sort()).toEqual(['davRoute:v1:alice:photos', 'davRoute:v1:bob:archive']);
@@ -121,7 +145,10 @@ describe('backend + aggregated volume routes', () => {
     const { db } = fakeDb();
     const { routes } = stubApp();
     const env = { ...ENV, DB: db };
-    await call(routes, 'POST /user/backends', fakeContext({
+    await call(
+      routes,
+      'POST /user/backends',
+      fakeContext({
         method: 'POST',
         url: 'https://router.example.com/user/backends',
         env,
@@ -139,7 +166,10 @@ describe('backend + aggregated volume routes', () => {
     const { routes } = stubApp();
     const env = { ...ENV, DB: db };
     for (const slug of ['a', 'b']) {
-      await call(routes, 'POST /user/backends', fakeContext({
+      await call(
+        routes,
+        'POST /user/backends',
+        fakeContext({
           method: 'POST',
           url: 'https://router.example.com/user/backends',
           env,
@@ -147,10 +177,16 @@ describe('backend + aggregated volume routes', () => {
         }),
       );
     }
-    const res = await call(routes, 'GET /user/volumes/:owner/:volume', fakeContext({ url: 'https://router.example.com/user/volumes/test/photos', env, params: { owner: 'test', volume: 'photos' } }),
+    const res = await call(
+      routes,
+      'GET /user/volumes/:owner/:volume',
+      fakeContext({ url: 'https://router.example.com/user/volumes/test/photos', env, params: { owner: 'test', volume: 'photos' } }),
     );
     expect(res.status).toBe(409);
-    const create = await call(routes, 'POST /user/volumes', fakeContext({ method: 'POST', url: 'https://router.example.com/user/volumes', env, body: { owner: 'test', name: 'x' } }),
+    const create = await call(
+      routes,
+      'POST /user/volumes',
+      fakeContext({ method: 'POST', url: 'https://router.example.com/user/volumes', env, body: { owner: 'test', name: 'x' } }),
     );
     expect(create.status).toBe(409);
   });

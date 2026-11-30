@@ -46,7 +46,9 @@ export async function updateVolume(
   patch: { description?: string | null; isPrivate?: boolean; hrefPrefixMode?: DavHrefPrefixMode },
   backend?: string | null,
 ): Promise<VolumeDetail> {
-  return toVolumeDetail((await routerApi.updateVolume({ params: { owner, volume }, query: backend ? { backend } : {}, body: patch })) as VolumeJson);
+  return toVolumeDetail(
+    (await routerApi.updateVolume({ params: { owner, volume }, query: backend ? { backend } : {}, body: patch })) as VolumeJson,
+  );
 }
 
 export async function deleteVolume(owner: string, volume: string, backend?: string | null): Promise<{ ok: boolean }> {
@@ -57,7 +59,10 @@ export async function deleteVolume(owner: string, volume: string, backend?: stri
  * Create a bucket on a backend. The backend's own answer is relayed, so its fields (`owner`, `name`, ...) are the
  * backend's; the caller reads the ones it needs.
  */
-export async function createVolume(backend: string, input: { owner: string; name: string; isPrivate: boolean }): Promise<{ owner: string; name: string }> {
+export async function createVolume(
+  backend: string,
+  input: { owner: string; name: string; isPrivate: boolean },
+): Promise<{ owner: string; name: string }> {
   const created = await routerApi.createVolume({ query: { backend }, body: input });
   return { owner: created.owner, name: created.name };
 }

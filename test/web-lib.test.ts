@@ -7,9 +7,9 @@ import { joinDavPath, parentDavPath, parseMultistatus } from '../apps/web/src/li
 import { cn } from '@rexezuge/web';
 
 /**
- * The SPA's failures are the kit's `ServiceError`s (the client, the contract client and `readDav` all reject with one), so
- * these readers answer for every call site. The decoding itself (envelope, legacy shapes, truncation) is the kit's.
- */
+The SPA's failures are the kit's `ServiceError`s (the client, the contract client and `readDav` all reject with one), so
+these readers answer for every call site. The decoding itself (envelope, legacy shapes, truncation) is the kit's.
+*/
 describe('failure readers', () => {
   it('reads the status and the server type off a ServiceError', () => {
     expect(getBackendErrorStatus(new ConflictError('x'))).toBe(409);
@@ -186,7 +186,9 @@ describe('cn', () => {
   });
 });
 
-/** A server type this SPA has no translation for. */
+/**
+A server type this SPA has no translation for.
+*/
 class UnmappedError extends ServiceError {
   constructor() {
     super(400, 'SomethingNew', 'x');
@@ -232,9 +234,7 @@ describe('toLocalizedErrorMessage', () => {
   });
 
   it('falls back for an unmapped type', () => {
-    expect(toLocalizedErrorMessage(t, new UnmappedError(), 'errors.generic', 'Generic.')).toBe(
-      't(errors.generic)|Generic.',
-    );
+    expect(toLocalizedErrorMessage(t, new UnmappedError(), 'errors.generic', 'Generic.')).toBe('t(errors.generic)|Generic.');
   });
 
   it('falls back for a non-API failure', () => {
@@ -243,8 +243,6 @@ describe('toLocalizedErrorMessage', () => {
 
   it('falls back for a failure with no server type', () => {
     // A proxied HTML login page yields a BackendError with no Exception.Type.
-    expect(toLocalizedErrorMessage(t, new Error('<html>'), 'errors.generic', 'Generic.')).toBe(
-      't(errors.generic)|Generic.',
-    );
+    expect(toLocalizedErrorMessage(t, new Error('<html>'), 'errors.generic', 'Generic.')).toBe('t(errors.generic)|Generic.');
   });
 });

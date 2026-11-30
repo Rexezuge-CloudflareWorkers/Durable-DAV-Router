@@ -183,7 +183,10 @@ export function VolumeReplicationForm({
             onChange={(e) => setRemoteUrl(e.target.value)}
           />
           <p className="text-xs text-[var(--color-text-muted)]">
-            {t('replication.httpsOnly', 'Https Only. Loopback And Private Network Addresses Are Blocked Unless The Operator Has Allowed Them.')}
+            {t(
+              'replication.httpsOnly',
+              'Https Only. Loopback And Private Network Addresses Are Blocked Unless The Operator Has Allowed Them.',
+            )}
           </p>
         </div>
       ) : (
@@ -201,7 +204,12 @@ export function VolumeReplicationForm({
 
       <div className="space-y-1.5">
         <Label htmlFor="replication-remote-path">{t('replication.remotePath', 'Subdirectory (Optional)')}</Label>
-        <Input id="replication-remote-path" value={remotePath} onChange={(e) => setRemotePath(e.target.value)} placeholder="backups/bucket" />
+        <Input
+          id="replication-remote-path"
+          value={remotePath}
+          onChange={(e) => setRemotePath(e.target.value)}
+          placeholder="backups/bucket"
+        />
         {/*
           What the subdirectory is *for*. Without it the answer is not obvious:
           the copied files do not replace the target's contents, they land inside
@@ -218,7 +226,11 @@ export function VolumeReplicationForm({
         <>
           <div className="space-y-1.5">
             <Label htmlFor="replication-auth-kind">{t('replication.authKind', 'Authentication')}</Label>
-            <Select id="replication-auth-kind" value={authKind} onChange={(e) => setAuthKind(e.target.value as 'none' | 'basic' | 'bearer')}>
+            <Select
+              id="replication-auth-kind"
+              value={authKind}
+              onChange={(e) => setAuthKind(e.target.value as 'none' | 'basic' | 'bearer')}
+            >
               <option value="none">{t('replication.authNone', 'None')}</option>
               <option value="basic">{t('replication.authBasic', 'Basic (Username And Password)')}</option>
               <option value="bearer">{t('replication.authBearer', 'Bearer Token')}</option>
