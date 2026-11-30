@@ -155,8 +155,8 @@ describe('replication card: version skew', () => {
     // The error type and the 404 are the same shape from the caller's side, which
     // is why skew is decided on the status alone — and why anything that is not a
     // 404 must still reach the notice bar.
-    const { BackendError } = await import('../apps/web/src/lib/api');
-    listReplications.mockRejectedValue(new BackendError('Forbidden', 'Forbidden', 403));
+    const { ForbiddenError } = await import('@rexezuge/errors');
+    listReplications.mockRejectedValue(new ForbiddenError('Forbidden'));
     const { showNotice } = renderCard();
     await waitFor(() => expect(showNotice).toHaveBeenCalledWith('error', 'Access Denied.'));
     expect(screen.queryByText('This Backend Predates Replication. Update It To Configure Targets.')).toBeNull();
@@ -461,8 +461,8 @@ describe('replication card: adding a target', () => {
   });
 
   it('reports the backend\'s own rejection message category', async () => {
-    const { BackendError } = await import('../apps/web/src/lib/api');
-    createReplication.mockRejectedValue(new BackendError('must use https', 'BadRequest', 400));
+    const { BadRequestError } = await import('@rexezuge/errors');
+    createReplication.mockRejectedValue(new BadRequestError('must use https'));
     const { showNotice } = renderCard();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Replication' })).toBeTruthy());
 

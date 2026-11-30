@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearRouteCacheL1, MAX_PROBE_CANDIDATES, PROBE_AUTHORIZATION } from '@durable-dav-router/backend-services/router';
 import { KvCache } from '@rexezuge/runtime';
+import { DurableDavRouterWorker } from '../apps/api/src/workers/DurableDavRouterWorker';
 import { registerRouterDavProxyRoutes } from '../apps/api/src/workers/routes/RouterDavProxyRoutes';
 
 interface CapturedFetch {
@@ -617,21 +618,11 @@ async function repeatAcrossIsolates(count: number, run: () => Promise<Response>)
  * a request as well as its status.
  */
 function proxySubpathRequest(kv: unknown, db: unknown, url: string, method = 'GET') {
-  const { app, routes } = stubApp();
-  registerRouterDavProxyRoutes(app as never);
-  const handler = routes.get('ON /:owner/:volume/*')!;
-  const { pathname } = new URL(url);
-  const [, owner, volume] = pathname.split('/', 3);
-  return () =>
-    handler(
-      fakeContext({
-        method,
-        url,
-        env: { DB: db, CACHE: kv },
-        params: { owner, volume },
-        headers: { Authorization: 'Basic eA==' },
-      }) as never,
-    );
+  // The whole worker, not a handler in isolation: a throw from the proxy reaches the kit's error boundary, which is what
+  // decides the status, the mask and the dialect (`DAV:error` XML on this plane).
+  const worker = new DurableDavRouterWorker() as unknown as { fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> };
+  const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException: () => undefined };
+  return () => worker.fetch(new Request(url, { method, headers: { Authorization: 'Basic eA==' } }), { DB: db, CACHE: kv }, ctx);
 }
 
 describe('RouterDavProxyRoutes KV write budget', () => {
@@ -1393,7 +1384,7 @@ describe('RouterDavProxyRoutes D1 faults are not "not found"', () => {
   });
 
   it('masks the D1 fault instead of echoing it', async () => {
-    // `ErrorMapper` masks every 5xx body because `DatabaseError` carries D1
+    // The kit's error mapper masks every 5xx body because `DatabaseError` carries D1
     // table and constraint text; a schema map is exactly what that protects.
     stubEverythingAnswers207();
     const db = faultyDb({ backends: SOLO, fault: 'byUsernameCi' });
@@ -1401,7 +1392,10 @@ describe('RouterDavProxyRoutes D1 faults are not "not found"', () => {
     const body = await res.text();
     expect(body).not.toContain(D1_FAULT);
     expect(body).not.toContain('router_backends');
-    expect(JSON.parse(body)).toMatchObject({ Exception: { Type: 'InternalServerError' } });
+    // The protocol plane answers a kit-produced error as `DAV:error` XML (RFC 4918 section 16), with the kit's masked message.
+    expect(res.headers.get('Content-Type')).toMatch(/^application\/xml/);
+    expect(body).toContain('<D:error xmlns:D="DAV:">');
+    expect(body).toContain('The server encountered an internal error');
   });
 
   it('still degrades to 404 when the schema itself is missing', async () => {

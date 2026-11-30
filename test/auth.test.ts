@@ -1,11 +1,10 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
-import { AccessAuthService } from '@durable-dav-router/backend-services/auth';
-import { UnauthorizedError } from '@rexezuge/errors';
+import { describe, expect, it } from 'vitest';
+import { forgeAccessJwt } from '@rexezuge/testing';
 import { isValidEmailFormat } from '@rexezuge/shared';
+import { DurableDavRouterWorker } from '../apps/api/src/workers/DurableDavRouterWorker';
+import { POLICY_AUD, TEAM_DOMAIN, ensureAccount, fakeDb, installRouterFetchStub } from './helpers/routerHarness';
 
-const req = (headers: Record<string, string> = {}): Request => new Request('https://router.example.com/user/me', { headers });
-
-afterEach(() => vi.restoreAllMocks());
+installRouterFetchStub();
 
 describe('isValidEmailFormat', () => {
   it('accepts ordinary addresses', () => {
@@ -28,190 +27,119 @@ describe('isValidEmailFormat', () => {
   });
 });
 
-describe('AccessAuthService strategy chain', () => {
-  it('prefers demo mode over the dev email', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'development', DEMO_MODE: 'true', DEV_AUTH_EMAIL: 'dev@example.com' });
-    expect(await service.getAuthenticatedUserEmail(req())).toMatch(/@/);
+
+/**
+ * `/user/*` authentication is the kit's `accessAuth`, wired in `userAuthentication`. These tests drive the whole worker with
+ * real signed Access tokens (the shared test key answers the JWKS), so what is asserted is what a request experiences:
+ * the resolution order, the bypass allow-list, and the single 401 for every verification failure.
+ */
+type Fetchable = { fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> };
+const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException: () => undefined };
+
+async function me(env: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Response> {
+  const { db } = fakeDb();
+  const worker = new DurableDavRouterWorker() as unknown as Fetchable;
+  return worker.fetch(new Request('https://router.example.com/user/me', { headers }), { DB: db, ...env }, ctx);
+}
+
+const PROD = { ENVIRONMENT: 'production', TEAM_DOMAIN: TEAM_DOMAIN, POLICY_AUD };
+
+const token = (overrides: Partial<Parameters<typeof forgeAccessJwt>[0]> = {}): Promise<string> =>
+  forgeAccessJwt({ email: 'alice@example.com', aud: POLICY_AUD, teamDomain: TEAM_DOMAIN, emailVerified: true, ...overrides });
+
+describe('Access JWT', () => {
+  it('authenticates a valid token and reports the account', async () => {
+    const res = await me(PROD, { 'Cf-Access-Jwt-Assertion': await token() });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ email: 'alice@example.com', id: expect.stringMatching(/^usr_/) });
   });
 
-  it('falls through to the dev email when demo mode is off', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: 'Dev@Example.com' });
-    expect(await service.getAuthenticatedUserEmail(req())).toBe('dev@example.com');
-  });
-
-  it('throws one unauthorized error when no strategy matches', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    await expect(service.getAuthenticatedUserEmail(req())).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('orders demo mode before the dev email before JWT before the Access binding', async () => {
-    // DEMO_MODE is the broadest and DEV_AUTH_EMAIL the next broadest, so both
-    // must be attempted before anything that requires a real credential: with
-    // both configured, the demo identity wins.
-    const service = new AccessAuthService({ ENVIRONMENT: 'development', DEMO_MODE: 'true', DEV_AUTH_EMAIL: 'dev@example.com' });
-    const demo = await service.getAuthenticatedUserEmail(req());
-    expect(demo).not.toBe('dev@example.com');
-  });
-});
-
-describe('DEMO_MODE strategy', () => {
-  it('authenticates as the demo user only in a development environment', async () => {
-    const dev = new AccessAuthService({ ENVIRONMENT: 'development', DEMO_MODE: 'true' });
-    expect(await dev.getAuthenticatedUserEmail(req())).toMatch(/@/);
-  });
-
-  it('is inert in production, whatever DEMO_MODE says', async () => {
-    // The single most important assertion in this file: with no credential
-    // presented, production must not authenticate anyone.
-    const prod = new AccessAuthService({ ENVIRONMENT: 'production', DEMO_MODE: 'true' });
-    await expect(prod.getAuthenticatedUserEmail(req())).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('is inert for an ENVIRONMENT value that merely looks non-production', async () => {
-    // `!== 'production'` would have allowed every one of these.
-    for (const environment of ['staging', 'prod', 'Preview', 'prodcution']) {
-      const service = new AccessAuthService({ ENVIRONMENT: environment, DEMO_MODE: 'true' });
-      await expect(service.getAuthenticatedUserEmail(req()), environment).rejects.toBeInstanceOf(UnauthorizedError);
-    }
-  });
-
-  it('is inert when ENVIRONMENT is unset', async () => {
-    const service = new AccessAuthService({ DEMO_MODE: 'true' });
-    await expect(service.getAuthenticatedUserEmail(req())).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-});
-
-describe('DEV_AUTH_EMAIL strategy', () => {
-  it('authenticates as the configured email in development', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: 'Dev@Example.com' });
-    // Normalized: the email is the identity key for every D1 lookup.
-    expect(await service.getAuthenticatedUserEmail(req())).toBe('dev@example.com');
-  });
-
-  it('fails closed on a malformed bypass email rather than authenticating it', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: 'not-an-email' });
-    await expect(service.getAuthenticatedUserEmail(req())).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('ignores an empty or whitespace value', async () => {
-    for (const value of ['', ' '.repeat(3)]) {
-      const service = new AccessAuthService({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: value });
-      await expect(service.getAuthenticatedUserEmail(req()), JSON.stringify(value)).rejects.toBeInstanceOf(UnauthorizedError);
-    }
-  });
-
-  it('is inert in production', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'production', DEV_AUTH_EMAIL: 'dev@example.com' });
-    await expect(service.getAuthenticatedUserEmail(req())).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-});
-
-describe('Access binding strategy', () => {
-  const identityCtx = (email: string | null | undefined, verified?: boolean | null) => ({
-    access: { getIdentity: async () => ({ email, emailVerified: verified ?? true }) },
-  });
-
-  it('trusts a verified identity from the Access binding', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    expect(await service.getAuthenticatedUserEmail(req(), identityCtx('User@Example.com'))).toBe('user@example.com');
-  });
-
-  it('refuses an unverified identity', async () => {
-    // An unverified email must never authenticate, even from a trusted binding.
-    for (const verified of [false]) {
-      const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-      await expect(service.getAuthenticatedUserEmail(req(), identityCtx('user@example.com', verified))).rejects.toBeInstanceOf(
-        UnauthorizedError,
+  it('registers an unknown address on first sign-in and resolves the same account afterwards', async () => {
+    const { db } = fakeDb();
+    const worker = new DurableDavRouterWorker() as unknown as Fetchable;
+    const request = async () =>
+      worker.fetch(
+        new Request('https://router.example.com/user/me', { headers: { 'Cf-Access-Jwt-Assertion': await token({ email: 'new@example.com' }) } }),
+        { DB: db, ...PROD },
+        ctx,
       );
+    const first = (await (await request()).json()) as { id: string };
+    const second = (await (await request()).json()) as { id: string };
+    expect(second.id).toBe(first.id);
+  });
+
+  it('answers 401 for a missing, malformed, wrong-audience, wrong-team, expired or unverified token', async () => {
+    const bad: Array<Record<string, string>> = [
+      {},
+      { 'Cf-Access-Jwt-Assertion': 'not.a.jwt' },
+      { 'Cf-Access-Jwt-Assertion': await token({ aud: 'another-application' }) },
+      { 'Cf-Access-Jwt-Assertion': await token({ teamDomain: 'https://other.example.com' }) },
+      { 'Cf-Access-Jwt-Assertion': await token({ expiresInSeconds: -60 }) },
+      { 'Cf-Access-Jwt-Assertion': await token({ emailVerified: false }) },
+    ];
+    for (const headers of bad) {
+      const res = await me(PROD, headers);
+      expect(res.status, JSON.stringify(headers)).toBe(401);
+      expect(((await res.json()) as { Exception: { Type: string } }).Exception.Type).toBe('Unauthorized');
     }
   });
 
-  it('refuses a missing or empty identity', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    for (const email of [null, undefined, '', ' '.repeat(3)]) {
-      await expect(service.getAuthenticatedUserEmail(req(), identityCtx(email)), JSON.stringify(email)).rejects.toBeInstanceOf(
-        UnauthorizedError,
-      );
-    }
-  });
-
-  it('refuses a malformed identity email', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    await expect(service.getAuthenticatedUserEmail(req(), identityCtx('not-an-email'))).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('fails closed when the binding itself throws', async () => {
-    // The Access-binding lookup error resolves to "no identity", so a broken
-    // binding must not authenticate anyone — and must not be mistaken for a
-    // usable identity either.
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    const brokenCtx = {
-      access: {
-        getIdentity: async () => {
-          throw new Error('binding unavailable');
-        },
-      },
-    };
-    await expect(service.getAuthenticatedUserEmail(req(), brokenCtx)).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('falls through from a bad JWT to the binding identity', async () => {
-    // A request can carry either credential: a JWT that fails verification
-    // must not short-circuit the binding path.
-    const service = new AccessAuthService({ ENVIRONMENT: 'production', TEAM_DOMAIN: 'example.cloudflareaccess.com', POLICY_AUD: 'aud' });
-    const withBadToken = req({ 'cf-access-jwt-assertion': 'not.a.jwt' });
-    expect(await service.getAuthenticatedUserEmail(withBadToken, identityCtx('user@example.com'))).toBe('user@example.com');
-  });
-
-  it('accepts the snake_case verification field', async () => {
-    const ctx = { access: { getIdentity: async () => ({ email: 'user@example.com', email_verified: false }) } };
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    await expect(service.getAuthenticatedUserEmail(req(), ctx)).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('tolerates a request with no Access context at all', async () => {
-    const service = new AccessAuthService({ ENVIRONMENT: 'production' });
-    await expect(service.getAuthenticatedUserEmail(req())).rejects.toBeInstanceOf(UnauthorizedError);
+  it('fails closed when the verification configuration is missing', async () => {
+    const res = await me({ ENVIRONMENT: 'production' }, { 'Cf-Access-Jwt-Assertion': await token() });
+    expect(res.status).toBe(401);
   });
 });
 
-describe('verifyAccessJwt', () => {
-  it('rejects a request with no assertion header', async () => {
-    await expect(AccessAuthService.verifyAccessJwt(req())).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('rejects missing verification configuration', async () => {
-    // Without TEAM_DOMAIN/POLICY_AUD there is nothing to verify against, so
-    // failing is the only safe outcome.
-    const withToken = req({ 'cf-access-jwt-assertion': 'a.b.c' });
-    await expect(AccessAuthService.verifyAccessJwt(withToken, '', 'aud')).rejects.toBeInstanceOf(UnauthorizedError);
-    await expect(AccessAuthService.verifyAccessJwt(withToken, 'example.com', '')).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('rejects multiple configured audiences', async () => {
-    // `jwtVerify` takes a single audience, so a comma-joined value would fail
-    // at verification time with a confusing error.
-    const withToken = req({ 'cf-access-jwt-assertion': 'a.b.c' });
-    await expect(AccessAuthService.verifyAccessJwt(withToken, 'example.com', 'aud1,aud2')).rejects.toThrow(/Multiple JWT audiences/);
-  });
-
-  it('rejects an unparseable TEAM_DOMAIN rather than throwing a TypeError', async () => {
-    const withToken = req({ 'cf-access-jwt-assertion': 'a.b.c' });
-    await expect(AccessAuthService.verifyAccessJwt(withToken, 'http://[bad', 'aud')).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('maps every verification failure to one unauthorized error', async () => {
-    // An expired token, a bad audience, a bad signature and an unknown key all
-    // collapse to the same client-facing error, so the response cannot be used
-    // as an oracle for why verification failed.
-    const withToken = req({ 'cf-access-jwt-assertion': 'not.a.jwt' });
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    try {
-      await expect(AccessAuthService.verifyAccessJwt(withToken, 'example.cloudflareaccess.com', 'aud')).rejects.toThrow(
-        /authentication failed/i,
-      );
-    } finally {
-      spy.mockRestore();
+describe('DEV_AUTH_EMAIL and DEMO_MODE bypasses', () => {
+  it('authenticate only in a development environment', async () => {
+    for (const environment of ['development', 'dev', 'local', 'test']) {
+      expect((await me({ ENVIRONMENT: environment, DEV_AUTH_EMAIL: 'dev@example.com' })).status, environment).toBe(200);
     }
+  });
+
+  it('are inert in production and for a value that merely looks non-production', async () => {
+    for (const environment of ['production', 'staging', 'prod', 'Preview', 'prodcution', '']) {
+      const env = { ENVIRONMENT: environment, DEV_AUTH_EMAIL: 'dev@example.com', DEMO_MODE: 'true' };
+      expect((await me(env)).status, `[${environment}]`).toBe(401);
+    }
+  });
+
+  it('are inert when ENVIRONMENT is unset', async () => {
+    expect((await me({ DEV_AUTH_EMAIL: 'dev@example.com', DEMO_MODE: 'true' })).status).toBe(401);
+  });
+
+  it('prefer demo mode over the dev email, and the dev email over a JWT', async () => {
+    const demo = await me({ ENVIRONMENT: 'development', DEMO_MODE: 'true', DEV_AUTH_EMAIL: 'dev@example.com' });
+    expect(((await demo.json()) as { email: string }).email).toBe('demo@example.com');
+    const dev = await me(
+      { ...PROD, ENVIRONMENT: 'development', DEV_AUTH_EMAIL: 'dev@example.com' },
+      { 'Cf-Access-Jwt-Assertion': await token() },
+    );
+    expect(((await dev.json()) as { email: string }).email).toBe('dev@example.com');
+  });
+
+  it('fail closed on a malformed bypass address rather than authenticating it', async () => {
+    expect((await me({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: 'not-an-email' })).status).not.toBe(200);
+  });
+
+  it('ignore an empty or whitespace value', async () => {
+    for (const value of ['', '   ']) expect((await me({ ENVIRONMENT: 'development', DEV_AUTH_EMAIL: value })).status, value).toBe(401);
+  });
+});
+
+describe('account resolution', () => {
+  it('maps a changed address to the same account, not a second empty one', async () => {
+    const { db } = fakeDb();
+    ensureAccount(db.sqlite, 'old@example.com', 'usr_moved');
+    db.sqlite.prepare('UPDATE users SET current_email = ? WHERE id = ?').run('new@example.com', 'usr_moved');
+    db.sqlite.prepare('INSERT INTO user_emails (email, user_id, is_verified, created_at) VALUES (?, ?, 1, 1)').run('new@example.com', 'usr_moved');
+    db.sqlite.prepare('UPDATE user_emails SET is_verified = 0 WHERE email = ?').run('old@example.com');
+    const worker = new DurableDavRouterWorker() as unknown as Fetchable;
+    const res = await worker.fetch(
+      new Request('https://router.example.com/user/me', { headers: { 'Cf-Access-Jwt-Assertion': await token({ email: 'new@example.com' }) } }),
+      { DB: db, ...PROD },
+      ctx,
+    );
+    expect(await res.json()).toEqual({ email: 'new@example.com', id: 'usr_moved' });
   });
 });

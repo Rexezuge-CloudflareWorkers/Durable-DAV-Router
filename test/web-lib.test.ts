@@ -1,131 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  BackendError,
-  buildQuery,
-  extractErrorMessage,
-  readDav,
-  readJson,
-  apiDelete,
-  apiGet,
-  apiPatch,
-  apiPost,
-  apiPut,
-  getBackendErrorType,
-} from '../apps/web/src/lib/api';
+import { ConflictError, NotFoundError, ServiceError } from '@rexezuge/errors';
+import { getBackendErrorStatus, getBackendErrorType, readDav } from '../apps/web/src/lib/api';
 import { BACKEND_TYPE_TO_FALLBACK, BACKEND_TYPE_TO_I18N_KEY, toLocalizedErrorMessage } from '../apps/web/src/lib/backendErrors';
 import { formatBytes, formatExpiryTimestamp, resolveLocale } from '../apps/web/src/lib/format';
 import { joinDavPath, parentDavPath, parseMultistatus } from '../apps/web/src/lib/davXml';
 import { cn } from '@rexezuge/web';
 
-describe('BackendError', () => {
-  it('carries the status and the backend error type', () => {
-    const error = new BackendError('msg', 'NotFound', 404);
-    expect(error.name).toBe('BackendError');
-    expect(error.status).toBe(404);
-    expect(error.errorType).toBe('NotFound');
-    expect(error.message).toBe('msg');
+/**
+ * The SPA's failures are the kit's `ServiceError`s (the client, the contract client and `readDav` all reject with one), so
+ * these readers answer for every call site. The decoding itself (envelope, legacy shapes, truncation) is the kit's.
+ */
+describe('failure readers', () => {
+  it('reads the status and the server type off a ServiceError', () => {
+    expect(getBackendErrorStatus(new ConflictError('x'))).toBe(409);
+    expect(getBackendErrorType(new ConflictError('x'))).toBe('Conflict');
   });
 
-  it('exposes the type for a BackendError and null otherwise', () => {
-    expect(getBackendErrorType(new BackendError('m', 'Conflict', 409))).toBe('Conflict');
+  it('answers null for anything that is not an API failure', () => {
     expect(getBackendErrorType(new Error('plain'))).toBeNull();
     expect(getBackendErrorType('string')).toBeNull();
-  });
-
-  it('is distinguishable from a generic failure by the SPA', () => {
-    expect(new BackendError('m', null, 401)).toBeInstanceOf(Error);
-  });
-});
-
-describe('extractErrorMessage', () => {
-  // The router (and a proxied backend behind it) answers with the AWS envelope;
-  // an Access login can answer with HTML. All three have to produce a bounded,
-  // displayable message.
-  it('reads the canonical envelope', () => {
-    expect(extractErrorMessage(JSON.stringify({ Exception: { Type: 'NotFound', Message: 'Backend not found' } }), 404)).toEqual({
-      message: 'Backend not found',
-      type: 'NotFound',
-    });
-  });
-
-  it('reads a legacy {error,message} body', () => {
-    expect(extractErrorMessage(JSON.stringify({ error: 'nope' }), 400)).toEqual({ message: 'nope', type: null });
-    expect(extractErrorMessage(JSON.stringify({ message: 'nope' }), 400)).toEqual({ message: 'nope', type: null });
-  });
-
-  it('truncates an over-long message', () => {
-    const long = 'x'.repeat(900);
-    const { message } = extractErrorMessage(JSON.stringify({ Exception: { Message: long } }), 500);
-    expect(message.length).toBeLessThanOrEqual(501);
-    expect(message.endsWith('…')).toBe(true);
-  });
-
-  it('truncates a plain-text body, so an HTML login page cannot flood the UI', () => {
-    const html = `<html>${'y'.repeat(2000)}</html>`;
-    const { message, type } = extractErrorMessage(html, 403);
-    expect(message.length).toBeLessThanOrEqual(501);
-    expect(type).toBeNull();
-  });
-
-  it('falls back to the status for an empty body', () => {
-    expect(extractErrorMessage('', 502)).toEqual({ message: 'HTTP 502', type: null });
-  });
-
-  it('synthesizes a message when only the type is present', () => {
-    expect(extractErrorMessage(JSON.stringify({ Exception: { Type: 'Conflict' } }), 409)).toEqual({
-      message: 'Conflict (HTTP 409)',
-      type: 'Conflict',
-    });
-  });
-
-  it('handles a JSON body that is not an error shape', () => {
-    const { message, type } = extractErrorMessage(JSON.stringify({ unrelated: true }), 200);
-    expect(type).toBeNull();
-    expect(message.length).toBeGreaterThan(0);
-  });
-});
-
-describe('buildQuery', () => {
-  it('encodes scalar parameters', () => {
-    expect(buildQuery({ backend: 'office' })).toBe('backend=office');
-  });
-
-  it('drops undefined and empty values rather than sending blanks', () => {
-    // An empty `?backend=` is read as an absent selector by the router, so
-    // sending it is noise at best and a stray selector at worst.
-    expect(buildQuery({ a: 'x', b: undefined, c: '' })).toBe('a=x');
-  });
-
-  it('repeats an array parameter', () => {
-    expect(buildQuery({ tag: ['a', 'b'] })).toBe('tag=a&tag=b');
-  });
-
-  it('percent-encodes reserved characters', () => {
-    expect(buildQuery({ q: 'a b&c=d' })).toBe('q=a+b%26c%3Dd');
-  });
-
-  it('returns an empty string for no parameters', () => {
-    expect(buildQuery({})).toBe('');
-  });
-});
-
-describe('readJson', () => {
-  it('parses a successful JSON body', async () => {
-    expect(await readJson<{ ok: boolean }>(new Response('{"ok":true}', { status: 200 }))).toEqual({ ok: true });
-  });
-
-  it('throws a BackendError with the parsed message for a failure', async () => {
-    const res = Response.json({ Exception: { Type: 'NotFound', Message: 'gone' } }, { status: 404 });
-    await expect(readJson(res)).rejects.toBeInstanceOf(BackendError);
-  });
-
-  it('propagates the status and type', async () => {
-    const res = Response.json({ Exception: { Type: 'Conflict', Message: 'dupe' } }, { status: 409 });
-    await readJson(res).catch((e: unknown) => {
-      expect(e).toBeInstanceOf(BackendError);
-      expect((e as BackendError).status).toBe(409);
-      expect((e as BackendError).errorType).toBe('Conflict');
-    });
+    expect(getBackendErrorStatus(new Error('plain'))).toBeNull();
+    expect(getBackendErrorStatus(undefined)).toBeNull();
   });
 });
 
@@ -140,98 +35,32 @@ describe('readDav', () => {
     expect(await readDav(new Response('body', { status: 200 }))).toBe('body');
   });
 
-  it('throws a BackendError for a DAV failure', async () => {
-    await expect(readDav(new Response('nope', { status: 403 }))).rejects.toBeInstanceOf(BackendError);
+  it('throws the kit ServiceError for a DAV failure, with the backend status and type', async () => {
+    const body = JSON.stringify({ Exception: { Type: 'Forbidden', Message: 'Read-only credential.' } });
+    const error = await readDav(new Response(body, { status: 403 })).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ServiceError);
+    expect(getBackendErrorStatus(error)).toBe(403);
+    expect(getBackendErrorType(error)).toBe('Forbidden');
+    expect((error as Error).message).toBe('Read-only credential.');
+  });
+
+  it('decodes a plain-text failure, truncated so an HTML login page cannot flood the UI', async () => {
+    const error = await readDav(new Response('x'.repeat(2000), { status: 502 })).catch((e: unknown) => e);
+    expect(getBackendErrorStatus(error)).toBe(502);
+    expect((error as Error).message.length).toBeLessThanOrEqual(501);
   });
 
   it('tolerates an unreadable failure body', async () => {
     const res = {
       ok: false,
       status: 500,
+      headers: new Headers(),
       text: async () => {
         throw new Error('stream error');
       },
     } as unknown as Response;
-    await expect(readDav(res)).rejects.toBeInstanceOf(BackendError);
-  });
-});
-
-describe('API verbs', () => {
-  // `vi.stubGlobal` records the original and `vi.unstubAllGlobals` puts it back,
-  // which is safer than a hand-rolled save/restore (an exception thrown before
-  // the restore leaked the stub into the next test) and is the form the linter
-  // expects for replacing a global.
-  const withFetch = async (impl: (url: string, init?: RequestInit) => Promise<Response>, run: () => Promise<unknown>): Promise<unknown> => {
-    vi.stubGlobal('fetch', impl);
-    try {
-      return await run();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  };
-
-  it('appends a query string for apiGet', async () => {
-    const seen: string[] = [];
-    await withFetch(
-      async (url) => {
-        seen.push(url);
-        return new Response('{}', { status: 200 });
-      },
-      () => apiGet('/user/backends', { backend: 'office' }),
-    );
-    expect(seen[0]).toBe('/user/backends?backend=office');
-  });
-
-  it('omits the question mark when there are no parameters', async () => {
-    const seen: string[] = [];
-    await withFetch(
-      async (url) => {
-        seen.push(url);
-        return new Response('{}', { status: 200 });
-      },
-      () => apiGet('/user/backends'),
-    );
-    expect(seen[0]).toBe('/user/backends');
-  });
-
-  it('sends JSON for a write verb', async () => {
-    const seen: RequestInit[] = [];
-    await withFetch(
-      async (_url, init) => {
-        seen.push(init ?? {});
-        return new Response('{}', { status: 200 });
-      },
-      () => apiPost('/user/backends', { slug: 'a' }),
-    );
-    expect(seen[0]?.method).toBe('POST');
-    expect(seen[0]?.body).toBe('{"slug":"a"}');
-  });
-
-  it('sends the right method for each verb', async () => {
-    const methods: string[] = [];
-    const capture = async (_url: string, init?: RequestInit) => {
-      methods.push(String(init?.method));
-      return new Response('{}', { status: 200 });
-    };
-    await withFetch(capture, async () => {
-      await apiPost('/x', {});
-      await apiPatch('/x', {});
-      await apiPut('/x', {});
-      await apiDelete('/x');
-    });
-    expect(methods).toEqual(['POST', 'PATCH', 'PUT', 'DELETE']);
-  });
-
-  it('omits the body when none is given', async () => {
-    const seen: RequestInit[] = [];
-    await withFetch(
-      async (_url, init) => {
-        seen.push(init ?? {});
-        return new Response('{}', { status: 200 });
-      },
-      () => apiPost('/x'),
-    );
-    expect(seen[0]?.body).toBeUndefined();
+    const error = await readDav(res).catch((e: unknown) => e);
+    expect(getBackendErrorStatus(error)).toBe(500);
   });
 });
 
@@ -357,6 +186,13 @@ describe('cn', () => {
   });
 });
 
+/** A server type this SPA has no translation for. */
+class UnmappedError extends ServiceError {
+  constructor() {
+    super(400, 'SomethingNew', 'x');
+  }
+}
+
 describe('toLocalizedErrorMessage', () => {
   // Backend `Message` values are English by design, so a typed error resolves to
   // a localized `errors.backend.*` string. Raw backend English must never reach
@@ -364,7 +200,7 @@ describe('toLocalizedErrorMessage', () => {
   const t = vi.fn((key: string, fallback: string) => `t(${key})|${fallback}`);
 
   it('maps a known type to its i18n key and English fallback', () => {
-    expect(toLocalizedErrorMessage(t, new BackendError('Backend not found', 'NotFound', 404), 'errors.generic', 'Generic.')).toBe(
+    expect(toLocalizedErrorMessage(t, new NotFoundError('Backend not found'), 'errors.generic', 'Generic.')).toBe(
       't(errors.backend.notFound)|Not Found.',
     );
   });
@@ -396,18 +232,18 @@ describe('toLocalizedErrorMessage', () => {
   });
 
   it('falls back for an unmapped type', () => {
-    expect(toLocalizedErrorMessage(t, new BackendError('x', 'SomethingNew', 400), 'errors.generic', 'Generic.')).toBe(
+    expect(toLocalizedErrorMessage(t, new UnmappedError(), 'errors.generic', 'Generic.')).toBe(
       't(errors.generic)|Generic.',
     );
   });
 
-  it('falls back for a non-BackendError', () => {
+  it('falls back for a non-API failure', () => {
     expect(toLocalizedErrorMessage(t, new Error('boom'), 'errors.generic', 'Generic.')).toBe('t(errors.generic)|Generic.');
   });
 
-  it('falls back for an untyped BackendError', () => {
+  it('falls back for a failure with no server type', () => {
     // A proxied HTML login page yields a BackendError with no Exception.Type.
-    expect(toLocalizedErrorMessage(t, new BackendError('<html>', null, 403), 'errors.generic', 'Generic.')).toBe(
+    expect(toLocalizedErrorMessage(t, new Error('<html>'), 'errors.generic', 'Generic.')).toBe(
       't(errors.generic)|Generic.',
     );
   });

@@ -10,7 +10,7 @@ import {
   volumeBase,
 } from '../apps/web/src/services/davClient';
 import { parseMultistatus } from '../apps/web/src/lib/davXml';
-import { BackendError } from '../apps/web/src/lib/api';
+import { NotFoundError } from '@rexezuge/errors';
 
 /**
  * `davClient` is the only place the SPA turns a parsed `entry.path` back into a
@@ -215,10 +215,10 @@ describe('listDirectory', () => {
     expect(result.page).toBe(1);
   });
 
-  it('surfaces a non-207 as a BackendError carrying the type', async () => {
+  it('surfaces a non-207 as a ServiceError carrying the type', async () => {
     const body = JSON.stringify({ Exception: { Type: 'NotFound', Message: 'Volume not found' } });
     await expect(withFetch(body, () => listDirectory(OWNER, VOLUME, 'nope'), 404)).rejects.toMatchObject({
-      errorType: 'NotFound',
+      type: 'NotFound',
       status: 404,
     });
   });
@@ -298,11 +298,11 @@ describe('volumeBase', () => {
   });
 });
 
-describe('BackendError is what callers catch', () => {
+describe('a failure is what callers catch', () => {
   it('keeps the status and type on the instance', () => {
-    const error = new BackendError('nope', 'NotFound', 404);
+    const error = new NotFoundError('nope');
     expect(error).toBeInstanceOf(Error);
     expect(error.status).toBe(404);
-    expect(error.errorType).toBe('NotFound');
+    expect(error.type).toBe('NotFound');
   });
 });

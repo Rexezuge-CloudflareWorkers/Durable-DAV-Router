@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { NOTICE_TIMEOUT_MS } from '@rexezuge/web';
-import { useNotice } from '../apps/web/src/hooks/useNotice';
+import { useNotice } from '@rexezuge/web';
 import { singleSegmentName, useVolumeMutations } from '../apps/web/src/views/volume/useVolumeMutations';
 
 const davClient = vi.hoisted(() => ({

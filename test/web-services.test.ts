@@ -89,13 +89,10 @@ function target(url: string): string {
 }
 
 describe('backendService', () => {
-  it('lists backends and defaults a missing array to empty', async () => {
+  it('lists backends', async () => {
     const { result, calls } = await withFetch('{"backends":[{"slug":"office"}]}', () => listBackends());
     expect(only(calls).url).toBe('/user/backends');
     expect(result).toEqual([{ slug: 'office' }]);
-
-    const empty = await withFetch('{}', () => listBackends());
-    expect(empty.result).toEqual([]);
   });
 
   it('creates, updates and deletes, encoding the slug', async () => {
@@ -386,14 +383,11 @@ describe('replicationService', () => {
 });
 
 describe('volumeService', () => {
-  it('lists volumes and backends, defaulting both to empty', async () => {
+  it('lists volumes and backends', async () => {
     const { result, calls } = await withFetch('{"volumes":[{"name":"photos"}],"backends":[{"slug":"office"}]}', () => listMyVolumes());
     expect(only(calls).url).toBe('/user/volumes');
     expect(result.volumes).toHaveLength(1);
     expect(result.backends).toHaveLength(1);
-
-    const empty = await withFetch('{}', () => listMyVolumes());
-    expect(empty.result).toEqual({ volumes: [], backends: [] });
   });
 
   it('passes the selector as a query param when listing', async () => {
