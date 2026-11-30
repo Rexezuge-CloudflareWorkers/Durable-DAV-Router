@@ -162,12 +162,23 @@ describe('the WebDAV protocol plane', () => {
     expect((await pending).status).toBe(200);
   });
 
-  // TODO(sdk): the kit's body cap buffers a body that declares no `Content-Length` (chunked) before routing, so a chunked
-  // upload is held in isolate memory instead of streaming. This pins today's behaviour so the SDK fix (a counting
-  // TransformStream) shows up as this test flipping; when it does, assert the first chunk is seen before the stream closes.
-  it('currently buffers a chunked body until the client has finished sending (kit body cap)', async () => {
+  it('streams a chunked body larger than 64 KiB to the backend instead of buffering it (kit body cap)', async () => {
     const { worker, env } = withBackend();
-    stubs.fetch.mockImplementation(async () => okJson());
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const seen = vi.fn();
+    stubs.fetch.mockImplementation(async (_input, init) => {
+      // The backend is reached, and reads its first bytes, while the client has not finished sending.
+      expect(init?.body).toBeInstanceOf(ReadableStream);
+      const reader = (init?.body as ReadableStream<Uint8Array>).getReader();
+      const first = await reader.read();
+      seen(first.value?.byteLength);
+      release?.();
+      let total = first.value?.byteLength ?? 0;
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) total += chunk.value.byteLength;
+      seen(total);
+      return okJson();
+    });
     let controller!: ReadableStreamDefaultController<Uint8Array>;
     const stream = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
     const pending = worker.fetch(
@@ -181,11 +192,43 @@ describe('the WebDAV protocol plane', () => {
       env,
       ctx,
     );
-    controller.enqueue(new Uint8Array([1, 2, 3, 4]));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(stubs.fetch).not.toHaveBeenCalled();
+    const chunk = new Uint8Array(70 * 1024).fill(7);
+    controller.enqueue(chunk);
+    await gate;
+    // The stream is still open: the backend fetch started with the first >64 KiB, not after the client closed.
+    expect(stubs.fetch).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenCalledTimes(1);
+    controller.enqueue(chunk);
     controller.close();
     expect((await pending).status).toBe(200);
+    expect(seen).toHaveBeenLastCalledWith(2 * chunk.byteLength);
+  });
+
+  it('answers 413 when a chunked body overflows its cap mid-stream', async () => {
+    const { worker, env } = withBackend();
+    stubs.fetch.mockImplementation(async () => okJson());
+    const chunk = new Uint8Array(512 * 1024).fill(1);
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // 1 MiB cap on `/user/*`: three 512 KiB chunks, none with a declared length.
+        if (sent++ < 3) controller.enqueue(chunk);
+        else controller.close();
+      },
+    });
+    const res = await worker.fetch(
+      new Request(`${ORIGIN}/user/backends`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+        body: stream,
+        // @ts-expect-error Node's fetch requires `duplex` for a stream body.
+        duplex: 'half',
+      }),
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(413);
+    expect(stubs.fetch).not.toHaveBeenCalled();
   });
 
   it('refuses a body over the ceiling with a 413 as DAV:error XML, before reading it', async () => {

@@ -54,18 +54,15 @@ class DurableDavRouterWorker extends AbstractEntrypointWorker {
         // protocol plane does not serve (`POST`, `PATCH`) still gets the plane's own 405 with the DAV `Allow` header.
         methods: [...new Set([...DEFAULT_ALLOWED_METHODS, ...SUPPORT_METHODS])],
         // JSON everywhere is capped at 1 MiB; only the two planes that carry file bytes take the device-sized ceiling.
-        // The router forwards those bodies unparsed.
-        // TODO(sdk): the kit's body cap counts a body with no `Content-Length` (or with `Transfer-Encoding`) by buffering
-        // it whole before routing, so a chunked upload on these planes is held in isolate memory instead of streaming to
-        // the backend. A declared `Content-Length` streams through untouched. Proposed fix: replace the buffer with a
-        // counting TransformStream that errors the stream past the ceiling, keeping the 413 for the declared-length case.
+        // The router forwards those bodies unparsed. The cap streams: a chunked body is counted, not buffered (only a
+        // 64 KiB lookahead is held), and an overflow past the ceiling errors the stream and answers 413.
         maxBodyBytes: { default: 1_048_576, paths: [{ match: isDavBodyPath, maxBytes: DAV_MAX_BODY_BYTES }] },
         // The protocol plane (`/:owner/:volume/*`) is outside `/user/*`, so neither CSRF guard covers it: it authenticates
         // with per-bucket Basic credentials forwarded verbatim, never an ambient cookie. The SPA's file browser
         // (`/user/volumes/:owner/:volume/files/*`) is Access-cookie authenticated, so its ORIGIN guard stays on; only the
-        // content-type guard is lifted there, because uploads carry the file's own type and PROPFIND carries XML.
-        // TODO(sdk): `contentType.allowByPath` takes no wildcard, so an arbitrary-type upload plane needs `exclude`.
-        contentType: { paths: ['/user/*'], exclude: [BROWSER_FILES_PLANE] },
+        // content-type guard is lifted there (`allow: 'any'`), because uploads carry the file's own type and PROPFIND
+        // carries XML. The body cap and the origin guard still run on it.
+        contentType: { paths: ['/user/*'], allowByPath: [{ match: BROWSER_FILES_PLANE, allow: 'any' }] },
         origin: { paths: ['/user/*'] },
       },
       rateLimits: [...RATE_LIMIT_DEFS],
