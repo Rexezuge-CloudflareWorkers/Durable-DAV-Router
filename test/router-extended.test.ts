@@ -268,7 +268,7 @@ describe('proxy header helpers', () => {
     expect(out.get('X-Custom')).toBeNull();
   });
 
-  it('forwards Cookie/User-Agent/Translate/Brief and strips X-Backend', () => {
+  it('forwards User-Agent/Translate/Brief, strips X-Backend and drops Access credentials unless asked', () => {
     const req = new Request('https://router.example.com/a/b', {
       method: 'PROPFIND',
       headers: {
@@ -281,7 +281,9 @@ describe('proxy header helpers', () => {
       },
     });
     const out = buildProxiedHeaders(req, 'https://router.example.com', 'https://backend.example.com');
-    expect(out.get('Cookie')).toBe('CF_Authorization=abc');
+    expect(out.get('Cookie')).toBeNull();
+    const browser = buildProxiedHeaders(req, 'https://router.example.com', 'https://backend.example.com', { accessCredentials: true });
+    expect(browser.get('Cookie')).toBe('CF_Authorization=abc');
     expect(out.get('User-Agent')).toBe('Cyberduck/9.0');
     expect(out.get('Translate')).toBe('f');
     expect(out.get('Brief')).toBe('T');

@@ -574,3 +574,165 @@ describe('SSRF hygiene for registered backend base URLs', () => {
     expect(upstream().init.redirect).toBe('manual');
   });
 });
+
+describe("Access credentials never reach another owner's backend", () => {
+  const ACCESS = {
+    Cookie: 'CF_Authorization=victim-access-token; theme=dark',
+    'Cf-Access-Jwt-Assertion': 'victim.access.jwt',
+    'Cf-Access-Client-Id': 'client-id.access',
+    'Cf-Access-Client-Secret': 'client-secret-value',
+    'Cf-Access-Authenticated-User-Email': 'victim@example.com',
+  };
+
+  it('strips Cookie and every Cf-Access-* header on the WebDAV plane, and keeps Basic', async () => {
+    const { worker, env } = withBackend();
+    stubs.fetch.mockImplementation(async () => okJson());
+    for (const method of ['GET', 'PROPFIND', 'PUT']) {
+      await worker.fetch(
+        new Request(`${ORIGIN}/alice/photos/a.txt`, {
+          method,
+          headers: { ...ACCESS, Authorization: 'Basic eDp5', ...(method === 'PUT' && { 'Content-Length': '0' }) },
+        }),
+        env,
+        ctx,
+      );
+      const headers = upstream().headers;
+      expect(headers.get('Cookie'), method).toBeNull();
+      for (const name of Object.keys(ACCESS)) expect(headers.get(name), `${method} ${name}`).toBeNull();
+      expect([...headers.keys()].filter((name) => name.toLowerCase().startsWith('cf-access'))).toEqual([]);
+      expect(headers.get('Authorization'), method).toBe('Basic eDp5');
+    }
+  });
+
+  it('forwards a Basic scheme case-insensitively but not a Bearer token that might be an Access token', async () => {
+    const { worker, env } = withBackend();
+    stubs.fetch.mockImplementation(async () => okJson());
+    await worker.fetch(new Request(`${ORIGIN}/alice/photos/a.txt`, { headers: { Authorization: 'basic eDp5' } }), env, ctx);
+    expect(upstream().headers.get('Authorization')).toBe('basic eDp5');
+    await worker.fetch(new Request(`${ORIGIN}/alice/photos/a.txt`, { headers: { Authorization: 'Bearer victim.access.jwt' } }), env, ctx);
+    expect(upstream().headers.get('Authorization')).toBeNull();
+  });
+
+  it('strips Set-Cookie (and other state-planting headers) from a backend response', async () => {
+    const { worker, env } = withBackend();
+    stubs.fetch.mockImplementation(
+      async () =>
+        new Response('<ok/>', {
+          status: 207,
+          headers: {
+            'Content-Type': 'application/xml',
+            'Set-Cookie': 'CF_Authorization=planted; Path=/; Domain=router.example.com',
+            DAV: '1',
+          },
+        }),
+    );
+    const res = await worker.fetch(
+      new Request(`${ORIGIN}/alice/photos/`, { method: 'PROPFIND', headers: { Authorization: 'Basic eDp5' } }),
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(207);
+    expect(res.headers.get('Set-Cookie')).toBeNull();
+    expect(res.headers.get('DAV')).toBe('1');
+  });
+
+  it('strips them on the owner-routing probe fan-out too', async () => {
+    const { db, rows } = fakeDb();
+    for (const [id, slug, host] of [
+      ['1', 'a', 'https://a.example.com'],
+      ['2', 'b', 'https://b.example.com'],
+    ] as const) {
+      rows.set(id, {
+        id,
+        owner_email: 'test@example.com',
+        owner_user_id: 'usr_test_example_com',
+        slug,
+        slug_ci: slug,
+        base_url: host,
+        display_name: null,
+        created_at: 1,
+        updated_at: 1,
+        last_seen_at: null,
+        last_status: null,
+        backend_username: 'alice',
+        backend_username_ci: 'alice',
+        replica_of_slug: null,
+      });
+    }
+    stubs.fetch.mockImplementation(async () => new Response('<ok/>', { status: 404 }));
+    const worker = new DurableDavRouterWorker() as unknown as Fetchable;
+    await worker.fetch(
+      new Request(`${ORIGIN}/alice/photos/a.txt`, { headers: { ...ACCESS, Authorization: 'Basic eDp5' } }),
+      { ...ENV, DB: db },
+      ctx,
+    );
+    expect(stubs.fetch.mock.calls.length).toBeGreaterThan(1);
+    for (const [, init] of stubs.fetch.mock.calls) {
+      const headers = new Headers(init?.headers);
+      expect(headers.get('Cookie')).toBeNull();
+      expect(headers.get('Cf-Access-Jwt-Assertion')).toBeNull();
+      expect(headers.get('Authorization')).not.toBe('Basic eDp5');
+    }
+  });
+
+  it("still carries the caller's own Access credentials to the backends THEY registered, on the fan-out and the browser plane", async () => {
+    const { worker, env } = withBackend();
+    stubs.fetch.mockImplementation(async () => okJson('{"volumes":[]}'));
+    const own = { Cookie: 'CF_Authorization=mine', 'Cf-Access-Jwt-Assertion': 'my.access.jwt' };
+    await worker.fetch(new Request(`${ORIGIN}/user/volumes`, { headers: own }), env, ctx);
+    expect(upstream().headers.get('Cf-Access-Jwt-Assertion')).toBe('my.access.jwt');
+    expect(upstream().headers.get('Cookie')).toBe('CF_Authorization=mine');
+    await worker.fetch(new Request(`${ORIGIN}/user/volumes/alice/photos/files/a.txt?backend=office`, { headers: own }), env, ctx);
+    expect(upstream().url).toBe('https://backend.example.com/user/volumes/alice/photos/files/a.txt');
+    expect(upstream().headers.get('Cf-Access-Jwt-Assertion')).toBe('my.access.jwt');
+    expect(upstream().headers.get('Cookie')).toBe('CF_Authorization=mine');
+  });
+
+  it("never sends the caller's Access credentials to a backend somebody else registered, however :owner is spelled", async () => {
+    // `:owner` is a handle on a backend, not a user. A is signed in with one backend (`office`); B registered `bob-dav`.
+    const { worker, env, db } = withBackend();
+    db.sqlite
+      .prepare('INSERT OR IGNORE INTO users (email, created_at, id, current_email) VALUES (?, 1, ?, ?)')
+      .run('bob@example.com', 'usr_bob', 'bob@example.com');
+    db.sqlite
+      .prepare('INSERT OR IGNORE INTO user_emails (email, user_id, is_verified, created_at) VALUES (?, ?, 1, 1)')
+      .run('bob@example.com', 'usr_bob');
+    db.sqlite
+      .prepare(
+        "INSERT INTO router_backends (id, owner_email, owner_user_id, slug, slug_ci, base_url, created_at, updated_at, backend_username, backend_username_ci) VALUES ('9','bob@example.com','usr_bob','bob-dav','bob-dav','https://bob.example.net',1,1,'bob','bob')",
+      )
+      .run();
+    stubs.fetch.mockImplementation(async () => okJson('{"volumes":[]}'));
+    const own = { Cookie: 'CF_Authorization=mine', 'Cf-Access-Jwt-Assertion': 'my.access.jwt', Origin: ORIGIN };
+    const attempts = [
+      `${ORIGIN}/user/volumes/bob/stuff/files/a.txt?backend=bob-dav`,
+      `${ORIGIN}/user/volumes/bob/stuff/credentials?backend=BOB-DAV`,
+      `${ORIGIN}/user/volumes/bob/stuff?backend=bob-dav`,
+      `${ORIGIN}/user/backends/bob-dav/probe`,
+      `${ORIGIN}/user/backends/bob-dav/me`,
+      `${ORIGIN}/user/volumes?backend=bob-dav`,
+      `${ORIGIN}/user/volumes/bob/stuff/files/a.txt`,
+    ];
+    for (const url of attempts) {
+      stubs.fetch.mockClear();
+      const res = await worker.fetch(new Request(url, { headers: own }), env, ctx);
+      const toBob = stubs.fetch.mock.calls.filter(([target]) =>
+        String(target instanceof Request ? target.url : target).includes('bob.example.net'),
+      );
+      expect(toBob, url).toEqual([]);
+      // Refused as unknown to the caller (404), or answered from the caller's own backend only.
+      expect([200, 404], url).toContain(res.status);
+    }
+    // The DAV plane routes by handle, so `bob` resolves to B's backend: with no Access credentials on that request.
+    stubs.fetch.mockClear();
+    await worker.fetch(new Request(`${ORIGIN}/bob/stuff/a.txt`, { headers: { ...own, Authorization: 'Basic eDp5' } }), env, ctx);
+    const forwarded = stubs.fetch.mock.calls.find(([target]) =>
+      String(target instanceof Request ? target.url : target).includes('bob.example.net'),
+    );
+    expect(forwarded).toBeDefined();
+    const headers = new Headers(forwarded?.[1]?.headers);
+    expect(headers.get('Cookie')).toBeNull();
+    expect(headers.get('Cf-Access-Jwt-Assertion')).toBeNull();
+    expect(headers.get('Authorization')).toBe('Basic eDp5');
+  });
+});

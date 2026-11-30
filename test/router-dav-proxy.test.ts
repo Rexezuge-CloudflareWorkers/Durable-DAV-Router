@@ -253,7 +253,8 @@ describe('RouterDavProxyRoutes owner routing', () => {
     expect(calls[0].url).toBe('https://backend.example.com/Starfish/test123');
     const headers = calls[0].init.headers as Headers;
     expect(headers.get('Authorization')).toBe('Basic eA==');
-    expect(headers.get('Cookie')).toBe('CF_Authorization=abc');
+    // The WebDAV plane authenticates with Basic only: an Access cookie is never handed to the owner's backend.
+    expect(headers.get('Cookie')).toBeNull();
     expect(headers.get('Depth')).toBe('1');
     expect(calls[0].init.redirect).toBe('manual');
     expect(res.headers.get('DAV')).toBe('1, 2');

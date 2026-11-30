@@ -134,9 +134,12 @@ streamed rather than read: `res.text()` decodes them as UTF-8 and corrupts every
 *browser-plane subpath proxy* asserts each header and a byte-exact body, because a status-code assertion passes on a
 request whose meaning was stripped.
 */
+// `accessCredentials` is safe to turn on here and only here: the backend is picked from the *authenticated caller's own*
+// registry (`listBackends(account)`), and `:owner` is a handle on that backend, not another user. A caller can never aim this
+// plane at a backend somebody else registered.
 async function forwardDavToBackend(c: RouterContext, target: string, backendBaseUrl: string): Promise<Response> {
   const request = c.req.raw;
-  const headers = buildProxiedHeaders(request, new URL(request.url).origin, backendBaseUrl);
+  const headers = buildProxiedHeaders(request, new URL(request.url).origin, backendBaseUrl, { accessCredentials: true });
   // The one header the two planes deliberately disagree on, set individually rather than through `markAsRouterRequest`:
   // the WebDAV plane forwards the caller's own `User-Agent`, while this plane pins the router's marker because a backend
   // may already branch on it. `Accept` must *not* be pinned: this is a DAV request, and telling the backend to answer in
