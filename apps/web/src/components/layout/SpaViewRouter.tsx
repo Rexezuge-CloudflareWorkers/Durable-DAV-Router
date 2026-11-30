@@ -107,7 +107,7 @@ function SpaViewRouter({
             <AppPage>
               <Unauthorized
                 title={t('unauthorized.title', 'Access Required')}
-                message={t('errors.signInToCreate', 'Sign In To Create Volumes.')}
+                message={t('errors.signInToCreate', 'Sign In To Create Buckets.')}
                 actionLabel={t('unauthorized.action', 'Sign In With Cloudflare Access')}
               />
             </AppPage>
@@ -123,7 +123,7 @@ function SpaViewRouter({
             <AppPage>
               <Unauthorized
                 title={t('unauthorized.title', 'Access Required')}
-                message={t('errors.signInToManage', 'Sign In To Manage Backends.')}
+                message={t('errors.signInToManage', 'Sign In To Manage Settings.')}
                 actionLabel={t('unauthorized.action', 'Sign In With Cloudflare Access')}
               />
             </AppPage>

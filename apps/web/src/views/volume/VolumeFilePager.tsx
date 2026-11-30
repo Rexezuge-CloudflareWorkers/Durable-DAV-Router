@@ -67,7 +67,7 @@ function VolumeFilePager({
           size="sm"
           disabled={!canGoBack}
           onClick={() => onPageChange(page - 1)}
-          aria-label={t('files.previousPage', 'Previous Page')}
+          aria-label={t('files.previousPage', 'Previous')}
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           {t('files.previousPage', 'Previous')}
@@ -80,7 +80,7 @@ function VolumeFilePager({
           size="sm"
           disabled={!canGoForward}
           onClick={() => onPageChange(page + 1)}
-          aria-label={t('files.nextPage', 'Next Page')}
+          aria-label={t('files.nextPage', 'Next')}
         >
           {t('files.nextPage', 'Next')}
           <ChevronRight className="h-3.5 w-3.5" />

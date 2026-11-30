@@ -68,8 +68,8 @@ export function BackendRow({
             <div className="space-y-2">
               <Input
                 autoFocus
-                aria-label={t('backends.displayName', 'Display Name')}
-                placeholder={t('backends.displayName', 'Display Name')}
+                aria-label={t('backends.displayName', 'Display Name (Optional)')}
+                placeholder={t('backends.displayName', 'Display Name (Optional)')}
                 value={draftName}
                 onChange={(event) => onDraftNameChange(event.target.value)}
                 onKeyDown={(event) => {
