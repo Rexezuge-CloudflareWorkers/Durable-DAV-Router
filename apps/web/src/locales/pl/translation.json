@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "Nie udało się zaktualizować poświadczenia.",
     "failedToUpdateVolume": "Nie udało się zaktualizować koszyka.",
     "failedToUpload": "Nie udało się przesłać pliku.",
-    "languageLoadFailed": "Nie można załadować języka.",
     "languageSaveFailed": "Nie można zapisać języka.",
     "pageNotFound": "Nie znaleziono strony",
     "pageNotFoundDescription": "Żądana strona nie istnieje.",

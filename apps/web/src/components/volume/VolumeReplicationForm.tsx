@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../ui/Button';
-import { Input, Label, Select } from '../ui/Input';
 import { VolumeReplicationMirrorToggle } from './VolumeReplicationMirrorToggle';
 import { createReplication, REPLICATION_MODES } from '../../services/replicationService';
 import type { CreateReplicationInput, ReplicationMode } from '../../services/replicationService';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
+import { Button, Input, Label, Select } from '@rexezuge/web';
 
 /**
 What each mode will and will not do.

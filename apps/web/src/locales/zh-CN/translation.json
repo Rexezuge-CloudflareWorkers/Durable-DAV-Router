@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "更新凭证失败。",
     "failedToUpdateVolume": "更新存储桶失败。",
     "failedToUpload": "上传文件失败。",
-    "languageLoadFailed": "无法加载语言。",
     "languageSaveFailed": "无法保存语言。",
     "pageNotFound": "页面未找到",
     "pageNotFoundDescription": "您请求的页面不存在。",

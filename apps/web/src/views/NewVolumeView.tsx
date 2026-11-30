@@ -5,12 +5,10 @@ import { FolderPlus, Loader2 } from 'lucide-react';
 import { toLocalizedErrorMessage } from '../lib/backendErrors';
 import { useAsyncLoad } from '../hooks/useAsyncLoad';
 import { getBackendIdentity, listBackends } from '../services/backendService';
-import { apiPost } from '../lib/api';
-import { Button } from '../components/ui/Button';
-import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { Checkbox, FieldHint, Input, Label, Select } from '../components/ui/Input';
+import { createVolume } from '../services/volumeService';
+import { Checkbox, FieldHint } from '../components/ui/Fields';
 import { BreadcrumbBar } from '../components/layout/BreadcrumbBar';
-import { AppPage, PageHeaderCard } from '@rexezuge/web';
+import { AppPage, PageHeaderCard, Button, Card, CardHeader, CardTitle, Input, Label, Select } from '@rexezuge/web';
 
 
 export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
@@ -87,11 +85,7 @@ export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | '
     }
     setSaving(true);
     try {
-      const created = await apiPost<{ owner: string; name: string }>(`/user/volumes?backend=${encodeURIComponent(backend.trim())}`, {
-        owner: ownerUsername,
-        name: name.trim(),
-        isPrivate,
-      });
+      const created = await createVolume(backend.trim(), { owner: ownerUsername, name: name.trim(), isPrivate });
       showNotice('success', t('volumes.volumeCreated', 'Bucket {{fullName}} Created.', { fullName: `${created.owner}/${created.name}` }));
       void navigate(`/${created.owner}/${created.name}?backend=${encodeURIComponent(backend.trim())}`);
     } catch (error) {

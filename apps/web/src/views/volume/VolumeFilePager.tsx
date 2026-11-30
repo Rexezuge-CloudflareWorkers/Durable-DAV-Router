@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PAGE_SIZE_OPTIONS, hasNextPage, pageCountFor } from '../../lib/davPage';
-import { Button } from '../../components/ui/Button';
+import { Button } from '@rexezuge/web';
 
 /**
  * Paging controls for the file listing.

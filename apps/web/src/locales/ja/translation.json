@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "認証情報を更新できませんでした。",
     "failedToUpdateVolume": "バケットを更新できませんでした。",
     "failedToUpload": "ファイルをアップロードできませんでした。",
-    "languageLoadFailed": "言語を読み込めませんでした。",
     "languageSaveFailed": "言語を保存できませんでした。",
     "pageNotFound": "ページが見つかりません",
     "pageNotFoundDescription": "要求したページは存在しません。",

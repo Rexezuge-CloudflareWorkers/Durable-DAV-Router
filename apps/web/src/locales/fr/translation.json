@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "Échec de la mise à jour de l'identifiant.",
     "failedToUpdateVolume": "Échec de la mise à jour du bucket.",
     "failedToUpload": "Échec du téléversement du fichier.",
-    "languageLoadFailed": "Impossible de charger la langue.",
     "languageSaveFailed": "Impossible d'enregistrer la langue.",
     "pageNotFound": "Page introuvable",
     "pageNotFoundDescription": "La page demandée n'existe pas.",

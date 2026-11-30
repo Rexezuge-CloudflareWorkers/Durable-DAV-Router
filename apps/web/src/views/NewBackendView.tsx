@@ -5,11 +5,9 @@ import { Server } from 'lucide-react';
 import { toLocalizedErrorMessage } from '../lib/backendErrors';
 import { useAsyncLoad } from '../hooks/useAsyncLoad';
 import { createBackend, listBackends } from '../services/backendService';
-import { Button } from '../components/ui/Button';
-import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { FieldHint, Input, Label, Select } from '../components/ui/Input';
+import { FieldHint } from '../components/ui/Fields';
 import { BreadcrumbBar } from '../components/layout/BreadcrumbBar';
-import { AppPage, PageHeaderCard } from '@rexezuge/web';
+import { AppPage, PageHeaderCard, Button, Card, CardHeader, CardTitle, Input, Label, Select } from '@rexezuge/web';
 
 export function NewBackendView({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   const navigate = useNavigate();

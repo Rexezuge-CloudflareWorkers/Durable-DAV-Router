@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "更新憑證失敗。",
     "failedToUpdateVolume": "更新儲存貯體失敗。",
     "failedToUpload": "上傳檔案失敗。",
-    "languageLoadFailed": "無法載入語言。",
     "languageSaveFailed": "無法儲存語言。",
     "pageNotFound": "找不到頁面",
     "pageNotFoundDescription": "您要求的頁面不存在。",

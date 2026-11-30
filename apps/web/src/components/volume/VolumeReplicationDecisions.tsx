@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { ReplicationConflict } from '../../types';
-import { Button } from '../ui/Button';
+import { Button } from '@rexezuge/web';
 
 /**
  * Who a decision favoured, in words.

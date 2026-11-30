@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "Falha ao atualizar a credencial.",
     "failedToUpdateVolume": "Falha ao atualizar o bucket.",
     "failedToUpload": "Falha ao fazer upload do arquivo.",
-    "languageLoadFailed": "Não foi possível carregar o idioma.",
     "languageSaveFailed": "Não foi possível salvar o idioma.",
     "pageNotFound": "Página não encontrada",
     "pageNotFoundDescription": "A página solicitada não existe.",

@@ -2,14 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Server } from 'lucide-react';
-import { ConfirmDeleteModal } from '@rexezuge/web';
+import { ConfirmDeleteModal, Button, Card, CardHeader, CardTitle } from '@rexezuge/web';
 import type { RouterBackend } from '../../types';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
 import { groupBackends } from '../../lib/backendGroups';
 import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { deleteBackend, listBackends, probeBackend, updateBackend } from '../../services/backendService';
-import { Button } from '../ui/Button';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { SkeletonRows } from '../ui/Skeleton';
 import { BackendRow } from './BackendRow';
 

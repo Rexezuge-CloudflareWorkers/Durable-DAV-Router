@@ -4,13 +4,10 @@ import type { VolumeDetail } from '../../types';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
 import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { loadVolume, updateVolume, deleteVolume } from '../../services/volumeService';
-import { Button } from '../ui/Button';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
-import { Label, Textarea } from '../ui/Input';
 import { VolumeCredentialsCard } from './VolumeCredentialsCard';
 import { HrefPrefixModeCard } from './HrefPrefixModeCard';
 import { VolumeReplicationCard } from './VolumeReplicationCard';
-import { RefreshButton, TypeToConfirmModal } from '@rexezuge/web';
+import { RefreshButton, TypeToConfirmModal, Button, Card, CardHeader, CardTitle, Label, Textarea } from '@rexezuge/web';
 
 export function VolumeSettingsTab({
   owner,
@@ -183,7 +180,7 @@ export function VolumeSettingsTab({
 
       <VolumeCredentialsCard owner={owner} volume={volume} showNotice={showNotice} backend={backend} />
 
-      <Card variant="danger" className="mt-2">
+      <Card className="mt-2 border-[var(--color-error-text)]/40">
         <CardHeader>
           <CardTitle>{t('volumes.dangerZone', 'Danger Zone')}</CardTitle>
         </CardHeader>

@@ -1,5 +1,6 @@
 import type { DavEntry } from '../types';
-import { BackendError, readDav } from '../lib/api';
+import { serviceErrorFromResponse } from '@rexezuge/web';
+import { readDav } from '../lib/api';
 import { appendQuery, withBackendSelector } from '../lib/backendSelector';
 import { parseMultistatus, stripSlashes } from '../lib/davXml';
 
@@ -74,20 +75,7 @@ function entryUrl(owner: string, volume: string, innerPath: string, backend?: st
 async function davFetch(url: string, init: RequestInit): Promise<Response> {
   const response = await fetch(url, init);
   if (response.status === 207) return response;
-  if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    let type: string | null = null;
-    let message = text || `HTTP ${response.status}`;
-    try {
-      const data = JSON.parse(text) as { Exception?: { Type?: string; Message?: string } };
-      if (typeof data?.Exception?.Type === 'string') type = data.Exception.Type;
-      if (typeof data?.Exception?.Message === 'string' && data.Exception.Message) message = data.Exception.Message;
-    } catch {
-      // Plain-text WebDAV errors surface as-is (truncated).
-      message = message.length > 500 ? `${message.slice(0, 500)}…` : message;
-    }
-    throw new BackendError(message, type, response.status);
-  }
+  if (!response.ok) throw await serviceErrorFromResponse(response);
   return response;
 }
 

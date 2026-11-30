@@ -7,12 +7,9 @@ import { buildReplicaOfMap, groupVolumeSections, type VolumeSection } from '../l
 import { toLocalizedErrorMessage } from '../lib/backendErrors';
 import { useAsyncLoad } from '../hooks/useAsyncLoad';
 import { listMyVolumes } from '../services/volumeService';
-import { Button } from '../components/ui/Button';
-import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { Input } from '../components/ui/Input';
 import { SkeletonRows } from '../components/ui/Skeleton';
 import { VisibilityBadge } from '../components/ui/Badge';
-import { AppPage, PageHeaderCard, EmptyState, RefreshButton } from '@rexezuge/web';
+import { AppPage, PageHeaderCard, EmptyState, RefreshButton, Button, Card, CardHeader, CardTitle, Input } from '@rexezuge/web';
 
 export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   const { t } = useTranslation();

@@ -4,8 +4,7 @@ import { KeyRound } from 'lucide-react';
 import type { CreatedBucketCredential } from '../../types';
 import { createBucketCredential } from '../../services/credentialService';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
-import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
+import { Button, Input } from '@rexezuge/web';
 
 /**
  * One create form, instantiated twice by `VolumeCredentialsCard` — once per

@@ -1,11 +1,10 @@
-export interface CurrentUser {
-  email: string;
-  /**
-   * Preferred UI language (BCP 47 tag). Optional: persisted locally only
-   * (`localStorage > navigator > en`).
-   */
-  preferredLanguage?: string | null;
-}
+import type { BackendHealthJson, BackendJson, CurrentUserResponse } from '@durable-dav-router/contracts';
+
+/**
+ * The signed-in account, as `GET /user/me` answers it (the shared contract's shape). The preferred UI language is held
+ * locally (`localStorage > navigator > en`); the router stores none.
+ */
+export type CurrentUser = CurrentUserResponse;
 
 export interface Volume {
   owner: string;
@@ -36,30 +35,16 @@ export interface AggregatedVolume extends Volume {
   backend: string;
 }
 
-export interface RouterBackend {
-  slug: string;
-  baseUrl: string;
-  displayName: string | null;
-  createdAt: number;
-  updatedAt: number;
-  lastSeenAt: number | null;
-  lastStatus: number | null;
-  backendUsername?: string | null;
-  /**
-   * The live backend this one mirrors, or null when it is itself live. Router-
-   * owned metadata: it only drives presentation — every backend is still
-   * registered, proxied and fanned out exactly as before.
-   */
-  replicaOf: string | null;
-}
+/**
+ * A registered backend (the shared contract's shape). `replicaOf` is router-owned presentation metadata: it only drives
+ * grouping, every backend is still registered, proxied and fanned out exactly as before.
+ */
+export type RouterBackend = Omit<BackendJson, 'backendUsername'> & { backendUsername?: string | null };
 
-export interface BackendHealth {
-  slug: string;
-  ok: boolean;
-  status?: number;
-  error?: string;
-  replicaOf: string | null;
-}
+/**
+One backend's outcome in the aggregated listing.
+*/
+export type BackendHealth = BackendHealthJson;
 
 export interface VolumeDetail extends Volume {
   description: string | null;

@@ -13,11 +13,10 @@ import {
 } from '../../services/replicationService';
 import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { VolumeReplicationRow } from './VolumeReplicationRow';
 import { VolumeReplicationForm } from './VolumeReplicationForm';
 import { VolumeReplicationDecisions } from './VolumeReplicationDecisions';
-import { RefreshButton, ConfirmDeleteModal } from '@rexezuge/web';
+import { RefreshButton, ConfirmDeleteModal, Card, CardHeader, CardTitle } from '@rexezuge/web';
 
 /**
  * Per-bucket replication targets.

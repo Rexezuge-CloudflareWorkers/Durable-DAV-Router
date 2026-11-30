@@ -5,10 +5,8 @@ import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { listBucketCredentials, revokeBucketCredential, setBucketCredentialReadOnly } from '../../services/credentialService';
 import { formatExpiryTimestamp } from '../../lib/format';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
-import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
-import { RefreshButton, ReadOnlyField, ConfirmDeleteModal } from '@rexezuge/web';
+import { RefreshButton, ReadOnlyField, ConfirmDeleteModal, Button, Card, CardHeader, CardTitle } from '@rexezuge/web';
 import { CredentialCreateForm } from './CredentialCreateForm';
 
 export function VolumeCredentialsCard({

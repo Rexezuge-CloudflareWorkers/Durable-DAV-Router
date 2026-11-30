@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { BucketReplication } from '../../types';
 import { intervalLabel, targetLabel } from '../../services/replicationService';
-import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
+import { Button } from '@rexezuge/web';
 
 /**
 Literal key tables rather than a template-literal key.

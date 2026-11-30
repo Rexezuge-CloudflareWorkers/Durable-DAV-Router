@@ -1,5 +1,6 @@
 import type { BucketReplication, ReplicationConflict } from '../types';
-import { apiDelete, apiGet, apiPatch, apiPost, getBackendErrorStatus } from '../lib/api';
+import { getBackendErrorStatus } from '../lib/api';
+import { apiClient } from './apiClient';
 import { withBackendSelector } from '../lib/backendSelector';
 
 /**
@@ -114,7 +115,7 @@ function replicationBase(owner: string, volume: string, backend?: string | null)
  */
 export async function listReplications(owner: string, volume: string, backend?: string | null): Promise<ReplicationSupport> {
   try {
-    const data = await apiGet<{ replications?: BucketReplication[]; allowedIntervals?: number[] }>(
+    const data = await apiClient.get<{ replications?: BucketReplication[]; allowedIntervals?: number[] }>(
       replicationBase(owner, volume, backend),
     );
     return {
@@ -157,7 +158,7 @@ export async function createReplication(
   input: CreateReplicationInput,
   backend?: string | null,
 ): Promise<BucketReplication> {
-  const data = await apiPost<{ replication: BucketReplication }>(replicationBase(owner, volume, backend), input);
+  const data = await apiClient.post<{ replication: BucketReplication }>(replicationBase(owner, volume, backend), input);
   return data.replication;
 }
 
@@ -168,7 +169,7 @@ export async function updateReplication(
   patch: { mode?: ReplicationMode; mirrorDeletions?: boolean; intervalMinutes?: number; enabled?: boolean },
   backend?: string | null,
 ): Promise<BucketReplication> {
-  const data = await apiPatch<{ replication: BucketReplication }>(
+  const data = await apiClient.patch<{ replication: BucketReplication }>(
     replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend),
     patch,
   );
@@ -181,7 +182,7 @@ export async function deleteReplication(
   replicationId: string,
   backend?: string | null,
 ): Promise<void> {
-  await apiDelete<{ ok: boolean }>(replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend));
+  await apiClient.delete<{ ok: boolean }>(replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend));
 }
 
 /**
@@ -198,7 +199,7 @@ export async function runReplicationNow(
   replicationId: string,
   backend?: string | null,
 ): Promise<{ sync: 'started' | 'done'; status?: string; error?: string | null }> {
-  return apiPost<{ sync: 'started' | 'done'; status?: string; error?: string | null }>(
+  return apiClient.post<{ sync: 'started' | 'done'; status?: string; error?: string | null }>(
     replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}/run`, backend),
     {},
   );
@@ -210,7 +211,7 @@ export async function listReplicationConflicts(
   replicationId: string,
   backend?: string | null,
 ): Promise<ReplicationConflict[]> {
-  const data = await apiGet<{ conflicts?: ReplicationConflict[] }>(
+  const data = await apiClient.get<{ conflicts?: ReplicationConflict[] }>(
     replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}/conflicts`, backend),
   );
   return data.conflicts ?? [];
@@ -230,7 +231,7 @@ export async function resolveReplicationConflict(
   conflictId: string,
   backend?: string | null,
 ): Promise<boolean> {
-  const data = await apiPost<{ resolved: boolean }>(
+  const data = await apiClient.post<{ resolved: boolean }>(
     replicationUrl(
       owner,
       volume,

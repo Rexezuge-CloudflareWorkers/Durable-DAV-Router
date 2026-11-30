@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Pencil } from 'lucide-react';
-import { cn } from '@rexezuge/web';
+import { cn, Button, Input, Label, Select } from '@rexezuge/web';
 import type { RouterBackend } from '../../types';
-import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
-import { FieldHint, Input, Label, Select } from '../ui/Input';
+import { FieldHint } from '../ui/Fields';
 
 /**
  * One row of the backend registry, shared by live backends and the replicas
