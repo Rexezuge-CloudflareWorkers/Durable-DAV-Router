@@ -1,29 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePreferredLanguage } from '../apps/web/src/lib/language';
+import { resolveLanguageTag } from '@rexezuge/web';
+import { SUPPORTED_LOCALES } from '@rexezuge/shared';
 
-describe('resolvePreferredLanguage', () => {
-  it('prefers the stored choice over the browser', () => {
-    expect(resolvePreferredLanguage({ stored: 'de', navigatorLanguage: 'ja' })).toBe('de');
-  });
+/**
+Language resolution is the kit's (`resolveLanguageTag`, used by `createSpaI18n` and `useSpaLanguage`); these pin the
+behaviour this SPA depends on for its twelve shipped bundles. The precedence between sources (stored choice, then the
+browser) is the kit hook's and is covered there.
+*/
+const resolve = (tag: string | null | undefined): string => resolveLanguageTag(tag, SUPPORTED_LOCALES, 'en');
 
-  it('falls back through browser to English', () => {
-    expect(resolvePreferredLanguage({ navigatorLanguage: 'fr-CA' })).toBe('fr');
-    expect(resolvePreferredLanguage({})).toBe('en');
+describe('resolveLanguageTag over the shipped bundles', () => {
+  it('maps a supported tag to itself', () => {
+    for (const tag of SUPPORTED_LOCALES) expect(resolve(tag)).toBe(tag);
   });
 
   it('normalizes regional and underscore variants', () => {
-    expect(resolvePreferredLanguage({ stored: 'zh_TW' })).toBe('zh-TW');
-    expect(resolvePreferredLanguage({ stored: 'pt-BR' })).toBe('pt');
-    expect(resolvePreferredLanguage({ stored: 'EN_us' })).toBe('en');
+    expect(resolve('fr-CA')).toBe('fr');
+    expect(resolve('zh_TW')).toBe('zh-TW');
+    expect(resolve('pt-BR')).toBe('pt');
+    expect(resolve('EN_us')).toBe('en');
   });
 
-  it('treats an empty stored value as absent rather than as a chosen language', () => {
-    expect(resolvePreferredLanguage({ stored: '', navigatorLanguage: 'ko' })).toBe('ko');
+  it('resolves Traditional Chinese variants to zh-TW rather than zh-CN', () => {
+    expect(resolve('zh-HK')).toBe('zh-TW');
+    expect(resolve('zh-Hant-TW')).toBe('zh-TW');
   });
 
-  it('does not fall through when a present choice is unsupported', () => {
-    // An unsupported value is the user's own choice: replacing it with the
-    // browser's language would flip the UI when the profile loads.
-    expect(resolvePreferredLanguage({ stored: 'xx', navigatorLanguage: 'ja' })).toBe('en');
+  it('falls back to English for an absent, empty or unsupported tag', () => {
+    for (const tag of [undefined, null, '', 'xx']) expect(resolve(tag)).toBe('en');
   });
 });

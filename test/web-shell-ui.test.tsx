@@ -69,10 +69,7 @@ describe('contextual shell', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/settings']}>
         <Header userEmail="alice@example.com" />
-        <BreadcrumbBar
-          crumb={<span>User Settings</span>}
-          actions={<button type="button">Refresh</button>}
-        />
+        <BreadcrumbBar crumb={<span>User Settings</span>} actions={<button type="button">Refresh</button>} />
       </MemoryRouter>,
     );
 
@@ -117,7 +114,15 @@ describe('dashboard search', () => {
 describe('new bucket form', () => {
   it('uses a real select for the backend and loads the owner read-only', async () => {
     backendService.listBackends.mockResolvedValue([
-      { slug: 'office', baseUrl: 'https://dav.example.com', displayName: 'Office', createdAt: 0, updatedAt: 0, lastSeenAt: null, lastStatus: null },
+      {
+        slug: 'office',
+        baseUrl: 'https://dav.example.com',
+        displayName: 'Office',
+        createdAt: 0,
+        updatedAt: 0,
+        lastSeenAt: null,
+        lastStatus: null,
+      },
     ]);
     render(
       <MemoryRouter initialEntries={['/new']}>

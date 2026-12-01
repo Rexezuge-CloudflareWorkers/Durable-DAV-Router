@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../ui/Button';
-import { Input, Label, Select } from '../ui/Input';
 import { VolumeReplicationMirrorToggle } from './VolumeReplicationMirrorToggle';
 import { createReplication, REPLICATION_MODES } from '../../services/replicationService';
 import type { CreateReplicationInput, ReplicationMode } from '../../services/replicationService';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
+import { Button, Input, Label, Select } from '@rexezuge/web';
 
 /**
 What each mode will and will not do.
@@ -63,21 +62,21 @@ function modeHelp(t: (key: string, fallback: string) => string, mode: Replicatio
 }
 
 /**
- * The add-a-target form.
- *
- * `targetKind` drives which fields are rendered at all, so a URL for a sibling
- * bucket — or an owner and volume for an external server — cannot even be
- * submitted. The backend validates the same distinctions again; this only saves
- * the user from being told they are wrong.
- *
- * The intervals are the backend's own list, fetched with the targets and passed
- * in. A `<select>` whose value matches no `<option>` renders blank, so the local
- * constant is only ever a fallback for the very first paint.
- *
- * `backend` is threaded because the selector is what resolves which of the
- * account's backends this bucket lives on; omit it and an account with several
- * backends gets a `409` for a bucket that plainly exists.
- */
+The add-a-target form.
+
+`targetKind` drives which fields are rendered at all, so a URL for a sibling
+bucket — or an owner and volume for an external server — cannot even be
+submitted. The backend validates the same distinctions again; this only saves
+the user from being told they are wrong.
+
+The intervals are the backend's own list, fetched with the targets and passed
+in. A `<select>` whose value matches no `<option>` renders blank, so the local
+constant is only ever a fallback for the very first paint.
+
+`backend` is threaded because the selector is what resolves which of the
+account's backends this bucket lives on; omit it and an account with several
+backends gets a `409` for a bucket that plainly exists.
+*/
 export function VolumeReplicationForm({
   owner,
   volume,
@@ -184,7 +183,10 @@ export function VolumeReplicationForm({
             onChange={(e) => setRemoteUrl(e.target.value)}
           />
           <p className="text-xs text-[var(--color-text-muted)]">
-            {t('replication.httpsOnly', 'Https Only. Loopback And Private Network Addresses Are Blocked Unless The Operator Has Allowed Them.')}
+            {t(
+              'replication.httpsOnly',
+              'Https Only. Loopback And Private Network Addresses Are Blocked Unless The Operator Has Allowed Them.',
+            )}
           </p>
         </div>
       ) : (
@@ -202,7 +204,12 @@ export function VolumeReplicationForm({
 
       <div className="space-y-1.5">
         <Label htmlFor="replication-remote-path">{t('replication.remotePath', 'Subdirectory (Optional)')}</Label>
-        <Input id="replication-remote-path" value={remotePath} onChange={(e) => setRemotePath(e.target.value)} placeholder="backups/bucket" />
+        <Input
+          id="replication-remote-path"
+          value={remotePath}
+          onChange={(e) => setRemotePath(e.target.value)}
+          placeholder="backups/bucket"
+        />
         {/*
           What the subdirectory is *for*. Without it the answer is not obvious:
           the copied files do not replace the target's contents, they land inside
@@ -219,7 +226,11 @@ export function VolumeReplicationForm({
         <>
           <div className="space-y-1.5">
             <Label htmlFor="replication-auth-kind">{t('replication.authKind', 'Authentication')}</Label>
-            <Select id="replication-auth-kind" value={authKind} onChange={(e) => setAuthKind(e.target.value as 'none' | 'basic' | 'bearer')}>
+            <Select
+              id="replication-auth-kind"
+              value={authKind}
+              onChange={(e) => setAuthKind(e.target.value as 'none' | 'basic' | 'bearer')}
+            >
               <option value="none">{t('replication.authNone', 'None')}</option>
               <option value="basic">{t('replication.authBasic', 'Basic (Username And Password)')}</option>
               <option value="bearer">{t('replication.authBearer', 'Bearer Token')}</option>

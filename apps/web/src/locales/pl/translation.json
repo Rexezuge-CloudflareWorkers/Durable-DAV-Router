@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "Nie udało się zaktualizować poświadczenia.",
     "failedToUpdateVolume": "Nie udało się zaktualizować koszyka.",
     "failedToUpload": "Nie udało się przesłać pliku.",
-    "languageLoadFailed": "Nie można załadować języka.",
     "languageSaveFailed": "Nie można zapisać języka.",
     "pageNotFound": "Nie znaleziono strony",
     "pageNotFoundDescription": "Żądana strona nie istnieje.",
@@ -218,7 +217,10 @@
     "failedToRunReplication": "Nie udało się uruchomić synchronizacji.",
     "failedToDeleteReplication": "Nie udało się usunąć replikacji.",
     "failedToResolveConflict": "Nie udało się oznaczyć jako rozwiązane.",
-    "failedToLoadReplicationDecisions": "Nie udało się załadować decyzji."
+    "failedToLoadReplicationDecisions": "Nie udało się załadować decyzji.",
+    "sessionLoadFailedTitle": "Nie można wczytać konta",
+    "sessionLoadFailed": "Nie udało się sprawdzić sesji. Spróbuj ponownie.",
+    "sessionRetry": "Ponów"
   },
   "backends": {
     "add": "Dodaj backend",

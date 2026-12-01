@@ -2,24 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import { applyMigrations, applyMigrationsAfter, applyMigrationsUpTo, migrationFiles } from '../helpers/migrations';
 
-
 const SEED_OWNER = 'owner@example.com';
 
 /**
- * Regression suite for the migration cascade that silently deleted every
- * registered backend.
- *
- * `router_backends.owner_email` carries `ON DELETE CASCADE` on `users(email)`.
- * Migration 0002 used to rebuild `users` (the *parent*) to drop two unused
- * columns, and `DROP TABLE <parent>` performs an implicit `DELETE FROM parent`
- * — which fired the cascade and wiped `router_backends`.
- *
- * D1 cannot use SQLite's `PRAGMA foreign_keys = OFF` escape hatch (every
- * statement runs in an implicit transaction), so the only safe fix is to never
- * rebuild a parent table. These tests apply migrations to a *seeded* database
- * so a cascade is observable, which the previous "apply to an empty DB" test
- * could never detect.
- */
+Regression suite for the migration cascade that silently deleted every
+registered backend.
+
+`router_backends.owner_email` carries `ON DELETE CASCADE` on `users(email)`.
+Migration 0002 used to rebuild `users` (the *parent*) to drop two unused
+columns, and `DROP TABLE <parent>` performs an implicit `DELETE FROM parent`
+— which fired the cascade and wiped `router_backends`.
+
+D1 cannot use SQLite's `PRAGMA foreign_keys = OFF` escape hatch (every
+statement runs in an implicit transaction), so the only safe fix is to never
+rebuild a parent table. These tests apply migrations to a *seeded* database
+so a cascade is observable, which the previous "apply to an empty DB" test
+could never detect.
+*/
 describe('migrations preserve registered backends', () => {
   type TestEnv = Record<string, unknown> & { DB: D1Database };
   const db = (): D1Database => (env as unknown as TestEnv).DB;

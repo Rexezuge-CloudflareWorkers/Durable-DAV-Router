@@ -1,22 +1,22 @@
 /**
- * Client-side paging for the bucket browser.
- *
- * The page number lives in the URL (`?page=`), next to the existing `?path=` and
- * `?backend=`, so a folder+page link is shareable and survives refresh and
- * back/forward. The page *size* is a preference rather than navigation state, so
- * it lives in `localStorage` instead — putting it in the URL would make every
- * size change push a history entry.
- *
- * Values arriving from the URL are untrusted: `?page=` is hand-editable, so it is
- * clamped here and again in the backend. The two clamps are not redundant — this
- * one keeps a nonsense URL from issuing a request at all, the backend's is what
- * actually bounds the work.
- *
- * The constants mirror `packages/dav-store/src/listing.ts` in Durable-DAV. They
- * are duplicated rather than shared because the SPA has no workspace runtime
- * dependency on a server package; the router's job is to talk to a backend over
- * HTTP, not to link against its source.
- */
+Client-side paging for the bucket browser.
+
+The page number lives in the URL (`?page=`), next to the existing `?path=` and
+`?backend=`, so a folder+page link is shareable and survives refresh and
+back/forward. The page *size* is a preference rather than navigation state, so
+it lives in `localStorage` instead — putting it in the URL would make every
+size change push a history entry.
+
+Values arriving from the URL are untrusted: `?page=` is hand-editable, so it is
+clamped here and again in the backend. The two clamps are not redundant — this
+one keeps a nonsense URL from issuing a request at all, the backend's is what
+actually bounds the work.
+
+The constants mirror `packages/dav-store/src/listing.ts` in Durable-DAV. They
+are duplicated rather than shared because the SPA has no workspace runtime
+dependency on a server package; the router's job is to talk to a backend over
+HTTP, not to link against its source.
+*/
 
 /**
 Page sizes offered by the selector. The only "sane" values a caller picks.
@@ -54,12 +54,12 @@ function storePageSize(limit: number): void {
 }
 
 /**
- * Clamp a page size to `[1, MAX_PAGE_SIZE]`.
- *
- * No minimum. A small page is a legitimate request and clamping *up* to a
- * UI-shaped default would answer a different question than the one asked.
- * `PAGE_SIZE_OPTIONS` is where the opinionated choices live.
- */
+Clamp a page size to `[1, MAX_PAGE_SIZE]`.
+
+No minimum. A small page is a legitimate request and clamping *up* to a
+UI-shaped default would answer a different question than the one asked.
+`PAGE_SIZE_OPTIONS` is where the opinionated choices live.
+*/
 function clampPageSize(value: unknown): number {
   const raw = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(raw)) return DEFAULT_PAGE_SIZE;
@@ -68,13 +68,13 @@ function clampPageSize(value: unknown): number {
 }
 
 /**
- * Read a `?page=` value as a 1-based page number.
- *
- * A missing, blank, negative, or non-numeric value is page 1. A blank value
- * (`?page=`) is a real case rather than a hypothetical: these URLs are built by
- * code that omits empty params, and an omission that produced `?page=` would
- * otherwise render an empty page-1 listing if the parse were strict.
- */
+Read a `?page=` value as a 1-based page number.
+
+A missing, blank, negative, or non-numeric value is page 1. A blank value
+(`?page=`) is a real case rather than a hypothetical: these URLs are built by
+code that omits empty params, and an omission that produced `?page=` would
+otherwise render an empty page-1 listing if the parse were strict.
+*/
 function clampPage(value: string | null): number {
   if (value === null || value.trim() === '') return 1;
   const raw = Number(value);
@@ -95,12 +95,4 @@ function hasNextPage(page: number, pageCount: number): boolean {
   return page < pageCount;
 }
 
-export {
-  PAGE_SIZE_OPTIONS,
-  clampPage,
-  clampPageSize,
-  hasNextPage,
-  pageCountFor,
-  readStoredPageSize,
-  storePageSize,
-};
+export { PAGE_SIZE_OPTIONS, clampPage, clampPageSize, hasNextPage, pageCountFor, readStoredPageSize, storePageSize };

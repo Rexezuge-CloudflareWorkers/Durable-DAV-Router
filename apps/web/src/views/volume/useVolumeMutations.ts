@@ -9,13 +9,13 @@ import { copyEntry, createDirectory, deleteEntry, downloadUrl, moveEntry, upload
 type NoticeFn = (kind: 'success' | 'error', message: string) => void;
 
 /**
- * Reject a name that is empty, a traversal segment, or contains a path separator.
- *
- * Both the mkdir and the rename field need this, and they needed it separately
- * for a while — which is how the mkdir dialog ended up accepting `a/b` while the
- * rename dialog refused it, each with its own copy of the rule and its own
- * message.
- */
+Reject a name that is empty, a traversal segment, or contains a path separator.
+
+Both the mkdir and the rename field need this, and they needed it separately
+for a while — which is how the mkdir dialog ended up accepting `a/b` while the
+rename dialog refused it, each with its own copy of the rule and its own
+message.
+*/
 function singleSegmentName(raw: string): string | null {
   const leaf = stripSlashes(raw.trim());
   // `null` is the rejection, so both the "empty" and the "contains a separator"
@@ -24,12 +24,12 @@ function singleSegmentName(raw: string): string | null {
 }
 
 /**
- * Mutation slice for file operations: one async action per user intent.
- *
- * Every action runs through `useBusyAction`, so `busy` is true for the whole of
- * an action that is in flight and false on every other path — including one that
- * throws. The view wires buttons to these and nothing else.
- */
+Mutation slice for file operations: one async action per user intent.
+
+Every action runs through `useBusyAction`, so `busy` is true for the whole of
+an action that is in flight and false on every other path — including one that
+throws. The view wires buttons to these and nothing else.
+*/
 function useVolumeMutations(
   owner: string,
   volume: string,
@@ -48,14 +48,17 @@ function useVolumeMutations(
   const [preview, setPreview] = useState<{ entry: DavEntry; text: string | null } | null>(null);
 
   /**
-   * Run an action and report the outcome.
-   *
-   * The notice pair is the whole of what a mutation does on failure, and it is
-   * what every one of these five used to spell out — each with its own key, which
-   * is right, and its own `catch`, which was five chances to differ.
-   */
+  Run an action and report the outcome.
+  
+  The notice pair is the whole of what a mutation does on failure, and it is
+  what every one of these five used to spell out — each with its own key, which
+  is right, and its own `catch`, which was five chances to differ.
+  */
   const attempt = useCallback(
-    async (action: () => Promise<void>, messages: { doneKey: string; doneDefault: string; failedKey: string; failedDefault: string }): Promise<void> => {
+    async (
+      action: () => Promise<void>,
+      messages: { doneKey: string; doneDefault: string; failedKey: string; failedDefault: string },
+    ): Promise<void> => {
       try {
         await action();
         showNotice('success', t(messages.doneKey, messages.doneDefault));
@@ -79,7 +82,12 @@ function useVolumeMutations(
             setMkdirOpen(false);
             setMkdirName('');
           },
-          { doneKey: 'files.folderCreated', doneDefault: 'Folder Created.', failedKey: 'errors.failedToCreateFolder', failedDefault: 'Failed To Create Folder.' },
+          {
+            doneKey: 'files.folderCreated',
+            doneDefault: 'Folder Created.',
+            failedKey: 'errors.failedToCreateFolder',
+            failedDefault: 'Failed To Create Folder.',
+          },
         ),
       );
     },
@@ -100,7 +108,12 @@ function useVolumeMutations(
               await uploadFile(owner, volume, target, file, backend);
             }
           },
-          { doneKey: 'files.uploaded', doneDefault: 'Upload Complete.', failedKey: 'errors.failedToUpload', failedDefault: 'Failed To Upload File.' },
+          {
+            doneKey: 'files.uploaded',
+            doneDefault: 'Upload Complete.',
+            failedKey: 'errors.failedToUpload',
+            failedDefault: 'Failed To Upload File.',
+          },
         ),
       );
     },
@@ -151,7 +164,7 @@ function useVolumeMutations(
   const doDuplicate = useCallback(
     async (entry: DavEntry) => {
       await run(() =>
-        attempt(() => copyEntry(owner, volume, entry.path, `${entry.path}-copy`, true, backend).then(() => undefined), {
+        attempt(() => copyEntry(owner, volume, entry.path, `${entry.path}-copy`, true, backend).then(() => {}), {
           doneKey: 'files.duplicated',
           doneDefault: 'Duplicated.',
           failedKey: 'errors.failedToDuplicate',
@@ -163,12 +176,12 @@ function useVolumeMutations(
   );
 
   /**
-   * Open a file: inline for anything small enough to read, in a new tab otherwise.
-   *
-   * The tab is the fallback for *every* failure, not just an unreadable body —
-   * a user who asked to see a file and got a spinner learns nothing, whereas a
-   * download that succeeds is a better outcome than a preview they then dismiss.
-   */
+  Open a file: inline for anything small enough to read, in a new tab otherwise.
+  
+  The tab is the fallback for *every* failure, not just an unreadable body —
+  a user who asked to see a file and got a spinner learns nothing, whereas a
+  download that succeeds is a better outcome than a preview they then dismiss.
+  */
   const openPreview = useCallback(
     async (entry: DavEntry, openPath: (p: string) => void) => {
       if (entry.isCollection) {
@@ -177,7 +190,7 @@ function useVolumeMutations(
       }
       const url = downloadUrl(owner, volume, entry.path, backend);
       const openExternally = (): void => {
-        globalThis.open(url, '_blank', 'noopener');
+        open(url, '_blank', 'noopener');
       };
       try {
         const response = await fetch(url);

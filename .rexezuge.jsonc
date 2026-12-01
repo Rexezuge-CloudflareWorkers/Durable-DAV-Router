@@ -1,0 +1,39 @@
+{
+  "$schema": "./node_modules/@rexezuge/tooling/schema/manifest.schema.json",
+  "name": "durable-dav-router",
+  "scope": "@durable-dav-router",
+  "features": {
+    // The SPA is embedded in the API worker (served from the generated spa-shell) and also deployed to Pages, which proxies to the worker.
+    "web": { "pages": true, "spaShell": true, "pagesProject": "durable-dav-router-web" },
+    "d1": { "binding": "DB", "database": "durable-dav-router-db", "migrationsDir": "migrations" },
+    // The one namespace the worker owns: the owner/volume -> backend route lookaside.
+    "kv": { "bindings": ["CACHE"], "namespaceNames": { "CACHE": "durable-dav-router-cache" } },
+  },
+  "layers": [
+    { "name": "shared", "dir": "packages/shared", "mayImport": [] },
+    // The endpoints the SPA and the worker share: zod and @rexezuge/contracts only (it must stay importable by the SPA).
+    { "name": "contracts", "dir": "packages/contracts", "mayImport": [] },
+    // RFC 4918 protocol surface only (methods, DAV class, CORS helpers): zero runtime dependencies.
+    { "name": "webdav", "dir": "packages/webdav", "mayImport": [] },
+    { "name": "backend-runtime", "dir": "packages/backend-runtime", "mayImport": ["shared"] },
+    { "name": "backend-data", "dir": "packages/backend-data", "mayImport": ["shared"] },
+    {
+      "name": "backend-services",
+      "dir": "packages/backend-services",
+      "mayImport": ["shared", "backend-runtime", "backend-data"],
+    },
+    // apps/api serves the HTTP surface: the DAOs are reachable as types only.
+    {
+      "name": "api",
+      "dir": "apps/api",
+      "mayImport": ["shared", "contracts", "backend-runtime", "backend-services", "webdav"],
+      "typeOnly": ["backend-data"],
+      "http": true,
+    },
+    { "name": "web", "dir": "apps/web", "mayImport": ["contracts"], "browser": true },
+  ],
+  "quality": {
+    // The repo's current floor (vitest.config.mts), never lowered: the worker and packages gate. The SPA gate (55/52/54/56) rides in vitest.web.config.mts.
+    "coverage": { "lines": 91, "branches": 80, "functions": 88, "statements": 88 },
+  },
+}

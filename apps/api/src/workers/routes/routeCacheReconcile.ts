@@ -8,19 +8,22 @@
 // no status-code assertion can see — a client that 404s in a loop spent a delete
 // plus a put of the identical value on *every* request and exhausted the whole
 // daily budget in around 40 minutes, while every response stayed correct.
+import { createLogger } from '@rexezuge/runtime';
 import type { KvCache } from '@rexezuge/runtime';
 import { invalidateCachedRoute, putCachedRoute, sameRoute } from '@durable-dav-router/backend-services/router';
 import type { CachedRoute } from '@durable-dav-router/backend-services/router';
-import type { RouteContext } from '@/requestContext';
+import type { RouterContext } from '@/requestContext';
+
+const logger = createLogger('RouteCache', 'Rexezuge-CloudflareWorkers/Durable-DAV-Router');
 
 /**
- * What a background cache write needs from the request.
- *
- * `RouteContext` minus the variable readers, since none of the three writers
- * below touch a context variable — the DAV plane has no Access identity at all,
- * and a write that read one would be a policy change.
- */
-type ProxyContext = Pick<RouteContext, 'req' | 'env'> & { executionCtx?: unknown };
+What a background cache write needs from the request.
+
+`RouteContext` minus the variable readers, since none of the three writers
+below touch a context variable — the DAV plane has no Access identity at all,
+and a write that read one would be a policy change.
+*/
+type ProxyContext = Pick<RouterContext, 'req' | 'env' | 'executionCtx'>;
 
 type BackendRoute = { id?: unknown; slug: string; base_url: string };
 
@@ -28,12 +31,11 @@ type BackendRoute = { id?: unknown; slug: string; base_url: string };
 // otherwise a detached promise. L1 updates inside the cache helpers run
 // synchronously on call, so the next request in this isolate already hits.
 function runInBackground(c: ProxyContext, promise: Promise<unknown>, label: string): void {
-  const swallow = (error: unknown): undefined => {
+  const swallow = (error: unknown): void => {
     // Never let a cache write break the request, but do not lose the signal
     // either: a failed invalidation leaves a stale route in place for the whole
     // TTL, and a failed populate is invisible until a slow request is traced.
-    console.warn(`${label} failed: ${error instanceof Error ? error.message : String(error)}`);
-    return undefined;
+    logger.warn(`${label} failed: ${error instanceof Error ? error.message : String(error)}`);
   };
   try {
     const ctx = c.executionCtx as { waitUntil?: (p: Promise<unknown>) => void } | undefined;

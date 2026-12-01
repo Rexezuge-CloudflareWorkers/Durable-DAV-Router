@@ -3,28 +3,28 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 /**
- * `initReactI18next` is stubbed because the list pulls in `lib/format`, which
- * imports `i18n.ts`, and that module runs a real `i18n.use(initReactI18next).init`
- * at import time. `useTranslation` stays stubbed so assertions read the inline
- * default strings, the same convention the other SPA tests use.
- */
+`initReactI18next` is stubbed because the list pulls in `lib/format`, which
+imports `i18n.ts`, and that module runs a real `i18n.use(initReactI18next).init`
+at import time. `useTranslation` stays stubbed so assertions read the inline
+default strings, the same convention the other SPA tests use.
+*/
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, fallback = key) => fallback,
   }),
-  initReactI18next: { type: '3rdParty', init: () => undefined },
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 import { VolumeFileList } from '../apps/web/src/views/volume/VolumeFileList';
 import type { DavEntry } from '../apps/web/src/types';
 
 /**
- * The download link is the one request in this row set built inline in JSX, so it
- * is the one that can silently lose the `?backend=` selector every other action
- * carries. That is not cosmetic: with more than one backend registered the router
- * cannot resolve the volume, so the link 409s and the browser saves the JSON
- * error body as the "downloaded" file.
- */
+The download link is the one request in this row set built inline in JSX, so it
+is the one that can silently lose the `?backend=` selector every other action
+carries. That is not cosmetic: with more than one backend registered the router
+cannot resolve the volume, so the link 409s and the browser saves the JSON
+error body as the "downloaded" file.
+*/
 
 const FILES = '/user/volumes/alice/photos/files';
 

@@ -7,14 +7,14 @@ import { checkCss, KIT_REQUIRED_CSS_TOKENS } from '../../scripts/spa-shell-check
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /**
- * Every file Tailwind's automatic source detection can read for the SPA.
- *
- * Its scan root is the Vite root, `apps/web`, and it reads any text file there
- * *except* what `.gitignore` excludes — so Markdown and config files are
- * candidates alongside JSX, and `node_modules` and `dist` are not. Walking this
- * set is what makes "this token can only come from the kit" a checked
- * statement rather than a claim.
- */
+Every file Tailwind's automatic source detection can read for the SPA.
+
+Its scan root is the Vite root, `apps/web`, and it reads any text file there
+*except* what `.gitignore` excludes — so Markdown and config files are
+candidates alongside JSX, and `node_modules` and `dist` are not. Walking this
+set is what makes "this token can only come from the kit" a checked
+statement rather than a claim.
+*/
 function readAppWeb(): Array<{ file: string; text: string }> {
   const skip = new Set(['node_modules', 'dist']);
   const found: Array<{ file: string; text: string }> = [];
@@ -36,8 +36,8 @@ function readAppWeb(): Array<{ file: string; text: string }> {
 
 describe('checkCss', () => {
   /**
-   * A bundle that really carries every token, in Tailwind's emitted selector form.
-   */
+  A bundle that really carries every token, in Tailwind's emitted selector form.
+  */
   const fullBundle = () => KIT_REQUIRED_CSS_TOKENS.map((token) => `.${token}{color:red}`).join('\n');
 
   it('passes when every kit utility is present as a selector', () => {

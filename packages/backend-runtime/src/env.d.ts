@@ -14,6 +14,7 @@ declare global {
     DEMO_MODE?: string;
     DEMO_USER_EMAIL?: string;
     POLICY_AUD?: string;
+    SITE_URL?: string;
     TEAM_DOMAIN?: string;
     ALLOW_PRIVATE_BACKEND_HOSTS?: string;
     MAX_BACKENDS_PER_USER?: string;

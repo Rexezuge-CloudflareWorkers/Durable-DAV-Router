@@ -1,16 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PAGE_SIZE_OPTIONS, hasNextPage, pageCountFor } from '../../lib/davPage';
-import { Button } from '../../components/ui/Button';
+import { Button } from '@rexezuge/web';
 
 /**
- * Paging controls for the file listing.
- *
- * Renders nothing when the whole collection fits on one page, so a small folder
- * shows no pager at all rather than a disabled one — and nothing at all when the
- * backend does not implement paging, since there is then no page boundary to
- * navigate to.
- */
+Paging controls for the file listing.
+
+Renders nothing when the whole collection fits on one page, so a small folder
+shows no pager at all rather than a disabled one — and nothing at all when the
+backend does not implement paging, since there is then no page boundary to
+navigate to.
+*/
 function VolumeFilePager({
   page,
   limit,
@@ -62,14 +62,26 @@ function VolumeFilePager({
             ))}
           </select>
         </label>
-        <Button variant="secondary" size="sm" disabled={!canGoBack} onClick={() => onPageChange(page - 1)} aria-label={t('files.previousPage', 'Previous Page')}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!canGoBack}
+          onClick={() => onPageChange(page - 1)}
+          aria-label={t('files.previousPage', 'Previous')}
+        >
           <ChevronLeft className="h-3.5 w-3.5" />
           {t('files.previousPage', 'Previous')}
         </Button>
         <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
           {t('files.pageOf', 'Page {{page}} of {{pageCount}}', { page, pageCount })}
         </span>
-        <Button variant="secondary" size="sm" disabled={!canGoForward} onClick={() => onPageChange(page + 1)} aria-label={t('files.nextPage', 'Next Page')}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!canGoForward}
+          onClick={() => onPageChange(page + 1)}
+          aria-label={t('files.nextPage', 'Next')}
+        >
           {t('files.nextPage', 'Next')}
           <ChevronRight className="h-3.5 w-3.5" />
         </Button>

@@ -102,12 +102,12 @@ describe('CORS origin policy', () => {
 
   describe('allow-list parsing', () => {
     /**
-     * Every case here is asserted through `applyCors` rather than through the
-     * parser it calls. The parser is an implementation detail of one exported
-     * function, and a test on it passes just as happily if the function stops
-     * calling it — which is the failure mode a white-box test of a private
-     * helper cannot catch and a header on a real response always can.
-     */
+    Every case here is asserted through `applyCors` rather than through the
+    parser it calls. The parser is an implementation detail of one exported
+    function, and a test on it passes just as happily if the function stops
+    calling it — which is the failure mode a white-box test of a private
+    helper cannot catch and a header on a real response always can.
+    */
     const granted = (origin: string, allowList?: string): string | null =>
       applyCors(new Response('ok'), request(origin), allowList).headers.get('Access-Control-Allow-Origin');
 

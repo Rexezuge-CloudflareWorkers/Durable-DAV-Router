@@ -8,12 +8,12 @@ import { AppPage, PageHeaderCard } from '@rexezuge/web';
 import { cn } from '@rexezuge/web';
 
 /**
- * Settings, with a section rail instead of one undifferentiated stack.
- *
- * The cards are still all rendered — each one owns its own load and there is no
- * reason to defer two requests behind a tab — but the rail gives the page a
- * shape and a way to jump to the section you came for.
- */
+Settings, with a section rail instead of one undifferentiated stack.
+
+The cards are still all rendered — each one owns its own load and there is no
+reason to defer two requests behind a tab — but the rail gives the page a
+shape and a way to jump to the section you came for.
+*/
 const SECTION_LINKS = [
   { id: 'backends', key: 'backends.title', fallback: 'Backends', icon: Settings },
   { id: 'preferences', key: 'settings.preferences', fallback: 'Preferences', icon: Settings },

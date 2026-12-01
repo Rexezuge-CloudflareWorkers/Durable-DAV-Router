@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "Zugangsdaten konnten nicht aktualisiert werden.",
     "failedToUpdateVolume": "Bucket konnte nicht aktualisiert werden.",
     "failedToUpload": "Datei konnte nicht hochgeladen werden.",
-    "languageLoadFailed": "Sprache konnte nicht geladen werden.",
     "languageSaveFailed": "Sprache konnte nicht gespeichert werden.",
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Die angeforderte Seite existiert nicht.",
@@ -218,7 +217,10 @@
     "failedToRunReplication": "Synchronisierung konnte nicht gestartet werden.",
     "failedToDeleteReplication": "Replikation konnte nicht entfernt werden.",
     "failedToResolveConflict": "Als gelöst markieren fehlgeschlagen.",
-    "failedToLoadReplicationDecisions": "Entscheidungen konnten nicht geladen werden."
+    "failedToLoadReplicationDecisions": "Entscheidungen konnten nicht geladen werden.",
+    "sessionLoadFailedTitle": "Konto konnte nicht geladen werden",
+    "sessionLoadFailed": "Ihre Sitzung konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
+    "sessionRetry": "Erneut versuchen"
   },
   "backends": {
     "add": "Backend hinzufügen",

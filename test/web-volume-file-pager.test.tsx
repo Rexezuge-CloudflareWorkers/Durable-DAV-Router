@@ -18,13 +18,15 @@ vi.mock('react-i18next', () => ({
 
 import { VolumeFilePager } from '../apps/web/src/views/volume/VolumeFilePager';
 
-const NOOP = () => undefined;
+const NOOP = () => {};
 
 describe('VolumeFilePager', () => {
   it('renders nothing when the server does not page', () => {
     // An older backend behind a router returns a full listing with no paging
     // headers. Showing a pager there would imply more pages than exist.
-    const { container } = render(<VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />);
+    const { container } = render(
+      <VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 
@@ -34,12 +36,14 @@ describe('VolumeFilePager', () => {
   });
 
   /**
-   * Version skew, and the reason this component is defensive: a backend that
-   * does not implement paging returns a full listing with no `X-Dav-Page-Count`.
-   * Rendering a pager there would imply more pages than exist.
-   */
+  Version skew, and the reason this component is defensive: a backend that
+  does not implement paging returns a full listing with no `X-Dav-Page-Count`.
+  Rendering a pager there would imply more pages than exist.
+  */
   it('renders nothing when the backend does not page', () => {
-    const { container } = render(<VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />);
+    const { container } = render(
+      <VolumeFilePager page={1} limit={100} total={null} paged={false} onPageChange={NOOP} onPageSizeChange={NOOP} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 
@@ -50,24 +54,24 @@ describe('VolumeFilePager', () => {
   });
 
   it('disables Previous on the first page and Next on the last', () => {
-    // The accessible names are the long forms ("Previous Page" / "Next Page");
+    // The accessible names are the catalog's ("Previous" / "Next"), one string per key;
     // the visible labels are the short ones.
     const { unmount } = render(<VolumeFilePager page={1} limit={100} total={250} paged onPageChange={NOOP} onPageSizeChange={NOOP} />);
-    expect(screen.getByLabelText('Previous Page').hasAttribute('disabled')).toBe(true);
-    expect(screen.getByLabelText('Next Page').hasAttribute('disabled')).toBe(false);
+    expect(screen.getByLabelText('Previous').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByLabelText('Next').hasAttribute('disabled')).toBe(false);
     unmount();
 
     render(<VolumeFilePager page={3} limit={100} total={250} paged onPageChange={NOOP} onPageSizeChange={NOOP} />);
-    expect(screen.getByLabelText('Previous Page').hasAttribute('disabled')).toBe(false);
-    expect(screen.getByLabelText('Next Page').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByLabelText('Previous').hasAttribute('disabled')).toBe(false);
+    expect(screen.getByLabelText('Next').hasAttribute('disabled')).toBe(true);
   });
 
   it('advances and rewinds by one page', () => {
     const onPageChange = vi.fn();
     render(<VolumeFilePager page={2} limit={100} total={12_431} paged onPageChange={onPageChange} onPageSizeChange={NOOP} />);
-    fireEvent.click(screen.getByLabelText('Next Page'));
+    fireEvent.click(screen.getByLabelText('Next'));
     expect(onPageChange).toHaveBeenCalledWith(3);
-    fireEvent.click(screen.getByLabelText('Previous Page'));
+    fireEvent.click(screen.getByLabelText('Previous'));
     expect(onPageChange).toHaveBeenCalledWith(1);
   });
 

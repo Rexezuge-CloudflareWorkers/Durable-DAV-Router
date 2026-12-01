@@ -83,9 +83,7 @@ describe('groupVolumeSections', () => {
 
   it('keeps a replica section top-level when the live backend holds no buckets', () => {
     const sections = groupVolumeSections(
-      [
-        ['replica-1', [volume('replica-1')]],
-      ],
+      [['replica-1', [volume('replica-1')]]],
       buildReplicaOfMap([health('live', null), health('replica-1', 'live')]),
     );
     expect(sections).toHaveLength(1);

@@ -1,12 +1,12 @@
 import { cn } from '@rexezuge/web';
 
 /**
- * A loading placeholder.
- *
- * It is decorative: a spinner or a status line still carries the accessible
- * "loading" announcement, so the skeleton itself is hidden from assistive tech
- * rather than read out as a set of empty boxes.
- */
+A loading placeholder.
+
+It is decorative: a spinner or a status line still carries the accessible
+"loading" announcement, so the skeleton itself is hidden from assistive tech
+rather than read out as a set of empty boxes.
+*/
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn('animate-pulse rounded-md bg-[var(--color-surface-3)]', className)} />;
 }

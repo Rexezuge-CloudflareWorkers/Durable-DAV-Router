@@ -35,15 +35,7 @@ const BASE_DETAIL: VolumeDetail = {
 function renderCard(detail: VolumeDetail = BASE_DETAIL) {
   const onUpdated = vi.fn();
   const showNotice = vi.fn();
-  render(
-    <HrefPrefixModeCard
-      owner={detail.owner}
-      volume={detail.name}
-      detail={detail}
-      showNotice={showNotice}
-      onUpdated={onUpdated}
-    />,
-  );
+  render(<HrefPrefixModeCard owner={detail.owner} volume={detail.name} detail={detail} showNotice={showNotice} onUpdated={onUpdated} />);
   return { onUpdated, showNotice };
 }
 

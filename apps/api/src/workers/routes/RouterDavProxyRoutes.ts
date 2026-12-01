@@ -1,12 +1,24 @@
 import type { Hono } from 'hono';
-import { buildProxiedHeaders, forwardDavRequest, getCachedRoute, getProxyTimeoutMs, invalidateCachedRoute, invalidateCachedRouteIfPresent, joinBackendUrlWithoutSelector, parseDestinationVolume, probeCandidateBackends, putCachedRoute, stripSlashes } from '@durable-dav-router/backend-services/router';
+import {
+  buildProxiedHeaders,
+  forwardDavRequest,
+  getCachedRoute,
+  getProxyTimeoutMs,
+  invalidateCachedRoute,
+  invalidateCachedRouteIfPresent,
+  joinBackendUrlWithoutSelector,
+  parseDestinationVolume,
+  probeCandidateBackends,
+  putCachedRoute,
+  stripSlashes,
+} from '@durable-dav-router/backend-services/router';
 import type { BackendService, CachedRoute } from '@durable-dav-router/backend-services/router';
 import type { KvCache } from '@rexezuge/runtime';
 import { DatabaseError } from '@rexezuge/errors';
 import { SUPPORT_METHODS, applyCors } from '@durable-dav-router/webdav';
-import { BaseRoute, handleRoute } from '@/endpoints/IBaseRoute';
+import { getScope } from '@/middleware';
 import { resolveBackendService, resolveKvCache } from './scopeAccess';
-import type { RouteContext, RouterEnv } from '@/requestContext';
+import type { RouterContext, RouterEnv } from '@/requestContext';
 import { runInBackground } from './routeCacheReconcile';
 import type { ProxyContext, StaleRoute } from './routeCacheReconcile';
 import { decideOwnerRoute } from './ownerRoute';
@@ -55,13 +67,13 @@ function toCachedRoute(backend: RoutableBackend): CachedRoute {
 }
 
 /**
- * Revalidate a cached entry against D1.
- *
- * Returns `unknown` — rather than throwing — for a genuine database fault, which
- * is what keeps an unverifiable entry from being treated as a disproven one.
- * `isMissingSchemaError` has already degraded to `null` inside `d1Read`, so a
- * `DatabaseError` reaching here means the read could not be completed at all.
- */
+Revalidate a cached entry against D1.
+
+Returns `unknown` — rather than throwing — for a genuine database fault, which
+is what keeps an unverifiable entry from being treated as a disproven one.
+`isMissingSchemaError` has already degraded to `null` inside `d1Read`, so a
+`DatabaseError` reaching here means the read could not be completed at all.
+*/
 async function revalidateCachedRoute(service: BackendService, cached: CachedRoute): Promise<RevalidationVerdict> {
   try {
     const current = await service.findBackendById(cached.backendId);
@@ -85,12 +97,12 @@ async function readCachedRoute(kv: KvCache | null, owner: string, volume: string
   }
 }
 
-const handleProxy = handleRoute(async (c: RouteContext, owner: string, volume: string, inner: string, trailingSlash: boolean) => {
+async function handleProxy(c: RouterContext, owner: string, volume: string, inner: string, trailingSlash: boolean): Promise<Response> {
   const method = c.req.raw.method;
   if (!SUPPORT_METHODS.includes(method)) {
     return applyCors(new Response('Method Not Allowed', { status: 405, headers: { Allow: SUPPORT_METHODS.join(', ') } }), c.req.raw);
   }
-  const scope = BaseRoute.getScope(c);
+  const scope = getScope(c);
   const kv = resolveKvCache(scope);
   const service = resolveBackendService(scope);
   const explicit = explicitBackendSlug(c.req.raw);
@@ -128,7 +140,7 @@ const handleProxy = handleRoute(async (c: RouteContext, owner: string, volume: s
       // volume resolves to the backend already cached, the entry was right and
       // every write would be churn. That is what used to happen on each of those
       // 404s: a delete followed by a put of the identical value, forever.
-      await res.body?.cancel().catch(() => undefined);
+      await res.body?.cancel().catch(() => {});
       if (!REPLAY_SAFE_METHODS.has(method)) {
         // The origin is authoritative for this request; evict so the *next*
         // one re-resolves, but do not replay this request against a second
@@ -201,7 +213,7 @@ const handleProxy = handleRoute(async (c: RouteContext, owner: string, volume: s
       return res;
     }
   }
-});
+}
 
 /**
 Read the backend selector: query string first, then `X-Backend`.
@@ -219,7 +231,7 @@ function explicitBackendSlug(request: Request): string | null {
 }
 
 async function forwardTo(
-  c: RouteContext,
+  c: RouterContext,
   backend: { base_url: string },
   owner: string,
   volume: string,
@@ -243,7 +255,7 @@ async function forwardTo(
 
 // Volume-existence mutations change future probe outcomes, so the cached
 // owner must go. Inner-file writes never change ownership → no invalidation.
-function trackVolumeMutation(c: RouteContext, kv: KvCache | null, owner: string, volume: string, inner: string, status: number): void {
+function trackVolumeMutation(c: RouterContext, kv: KvCache | null, owner: string, volume: string, inner: string, status: number): void {
   if (status < 200 || status >= 300) return;
   const method = c.req.raw.method;
   if (inner === '' && ['MKCOL', 'DELETE', 'MOVE'].includes(method)) {
@@ -270,11 +282,13 @@ function trackVolumeMutation(c: RouteContext, kv: KvCache | null, owner: string,
 }
 
 function registerRouterDavProxyRoutes(app: App): void {
-  const methods = [...SUPPORT_METHODS] as never[];
+  const methods = [...SUPPORT_METHODS];
   app.on(methods, '/:owner/:volume/*', async (c) =>
     handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', innerPathOf(c.req.url), endsWithSlash(c.req.url)),
   );
-  app.on(methods, '/:owner/:volume', async (c) => handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', '', endsWithSlash(c.req.url)));
+  app.on(methods, '/:owner/:volume', async (c) =>
+    handleProxy(c, c.req.param('owner') ?? '', c.req.param('volume') ?? '', '', endsWithSlash(c.req.url)),
+  );
 
   // The DAV handlers above are registered per-method, so a WebDAV path reached
   // with any other method (`POST`, `PATCH`, `TRACE`, …) matched no route at all
@@ -283,15 +297,15 @@ function registerRouterDavProxyRoutes(app: App): void {
   // distinction to tell "wrong verb" from "no such bucket".
   const methodNotAllowed = (c: { req: { raw: Request } }): Response =>
     applyCors(new Response('Method Not Allowed', { status: 405, headers: { Allow: SUPPORT_METHODS.join(', ') } }), c.req.raw);
-  app.all('/:owner/:volume', methodNotAllowed as never);
-  app.all('/:owner/:volume/*', methodNotAllowed as never);
+  app.all('/:owner/:volume', methodNotAllowed);
+  app.all('/:owner/:volume/*', methodNotAllowed);
 }
 
 /**
- * The inner sub-path, derived from encoded segments so `%20` and unicode names
- * survive verbatim. `c.req.param` values are decoded and cannot be used for
- * prefix slicing — a name containing `/` would be re-split here.
- */
+The inner sub-path, derived from encoded segments so `%20` and unicode names
+survive verbatim. `c.req.param` values are decoded and cannot be used for
+prefix slicing — a name containing `/` would be re-split here.
+*/
 function innerPathOf(url: string): string {
   const segments = new URL(url).pathname.split('/');
   const rest = segments.length > 3 ? segments.slice(3).join('/') : '';

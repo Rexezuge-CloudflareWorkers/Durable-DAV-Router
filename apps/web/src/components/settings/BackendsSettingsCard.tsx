@@ -2,27 +2,25 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Server } from 'lucide-react';
-import { ConfirmDeleteModal } from '@rexezuge/web';
+import { ConfirmDeleteModal, Button, Card, CardHeader, CardTitle } from '@rexezuge/web';
 import type { RouterBackend } from '../../types';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
 import { groupBackends } from '../../lib/backendGroups';
 import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { deleteBackend, listBackends, probeBackend, updateBackend } from '../../services/backendService';
-import { Button } from '../ui/Button';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { SkeletonRows } from '../ui/Skeleton';
 import { BackendRow } from './BackendRow';
 
 /**
- * The whole backend registry, and the only page that shows one.
- *
- * This card absorbed the dashboard's Backends section, so it carries both
- * halves: the registry edits (display name, delete) and the liveness view
- * (status, on-demand probe). It now also groups a live backend with the
- * replicas that point at it: the live row stays visible and the replicas are
- * behind an expander. That is presentation only — every replica is still a
- * fully functional row with its own Check and Delete.
- */
+The whole backend registry, and the only page that shows one.
+
+This card absorbed the dashboard's Backends section, so it carries both
+halves: the registry edits (display name, delete) and the liveness view
+(status, on-demand probe). It now also groups a live backend with the
+replicas that point at it: the live row stays visible and the replicas are
+behind an expander. That is presentation only — every replica is still a
+fully functional row with its own Check and Delete.
+*/
 export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -33,7 +31,11 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
   const [confirming, setConfirming] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
-  const { data: backends, loading, reload } = useAsyncLoad(listBackends, {
+  const {
+    data: backends,
+    loading,
+    reload,
+  } = useAsyncLoad(listBackends, {
     onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadBackends', 'Failed To Load Backends.')),
   });
   const rows = backends ?? [];
@@ -56,15 +58,18 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
   );
 
   /**
-   * Apply a change, then re-read.
-   *
-   * The re-read is what keeps the rows consistent with what the backend stored;
-   * an update returns the row, but a concurrent change from another tab would be
-   * missed. A live backend's replicas are promoted server-side on delete, so the
-   * same re-read is what turns them into live rows here.
-   */
+  Apply a change, then re-read.
+  
+  The re-read is what keeps the rows consistent with what the backend stored;
+  an update returns the row, but a concurrent change from another tab would be
+  missed. A live backend's replicas are promoted server-side on delete, so the
+  same re-read is what turns them into live rows here.
+  */
   const change = useCallback(
-    async (action: () => Promise<unknown>, messages: { doneKey: string; doneDefault: string; failedKey: string; failedDefault: string }) => {
+    async (
+      action: () => Promise<unknown>,
+      messages: { doneKey: string; doneDefault: string; failedKey: string; failedDefault: string },
+    ) => {
       try {
         await action();
         showNotice('success', t(messages.doneKey, messages.doneDefault));
@@ -78,15 +83,12 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
 
   const save = (slug: string) => {
     setEditingSlug(null);
-    return change(
-      () => updateBackend(slug, { displayName: draftName.trim() || null, replicaOf: draftReplicaOf || null }),
-      {
-        doneKey: 'backends.updated',
-        doneDefault: 'Backend Updated.',
-        failedKey: 'errors.failedToUpdateBackend',
-        failedDefault: 'Failed To Update Backend.',
-      },
-    );
+    return change(() => updateBackend(slug, { displayName: draftName.trim() || null, replicaOf: draftReplicaOf || null }), {
+      doneKey: 'backends.updated',
+      doneDefault: 'Backend Updated.',
+      failedKey: 'errors.failedToUpdateBackend',
+      failedDefault: 'Failed To Update Backend.',
+    });
   };
 
   const remove = (slug: string) =>
@@ -98,13 +100,13 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
     });
 
   /**
-   * One origin probe, on demand.
-   *
-   * `GET /user/backends/:slug/probe` also writes `last_status`/`last_seen_at`
-   * through `recordProbe`, so the re-read is what makes this row's own status
-   * line reflect the probe — without it the notice reports a fresh answer while
-   * the row underneath still shows the old one.
-   */
+  One origin probe, on demand.
+  
+  `GET /user/backends/:slug/probe` also writes `last_status`/`last_seen_at`
+  through `recordProbe`, so the re-read is what makes this row's own status
+  line reflect the probe — without it the notice reports a fresh answer while
+  the row underneath still shows the old one.
+  */
   const check = async (slug: string) => {
     setProbing(slug);
     try {
@@ -198,11 +200,7 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
                         aria-controls={`replicas-${group.live.slug}`}
                         onClick={() => toggle(group.live.slug)}
                       >
-                        {isExpanded ? (
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        )}
+                        {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                         {t('backends.replicas', 'Replicas ({{count}})', { count })}
                       </Button>
                       {isExpanded && (

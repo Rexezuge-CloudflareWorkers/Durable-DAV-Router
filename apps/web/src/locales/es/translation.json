@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "No se pudo actualizar la credencial.",
     "failedToUpdateVolume": "No se pudo actualizar el bucket.",
     "failedToUpload": "No se pudo subir el archivo.",
-    "languageLoadFailed": "No se pudo cargar el idioma.",
     "languageSaveFailed": "No se pudo guardar el idioma.",
     "pageNotFound": "Página no encontrada",
     "pageNotFoundDescription": "La página solicitada no existe.",
@@ -218,7 +217,10 @@
     "failedToRunReplication": "No se pudo iniciar la sincronización.",
     "failedToDeleteReplication": "No se pudo quitar la replicación.",
     "failedToResolveConflict": "No se pudo marcar como resuelto.",
-    "failedToLoadReplicationDecisions": "No se pudieron cargar las decisiones."
+    "failedToLoadReplicationDecisions": "No se pudieron cargar las decisiones.",
+    "sessionLoadFailedTitle": "No se pudo cargar su cuenta",
+    "sessionLoadFailed": "No pudimos comprobar su sesión. Inténtelo de nuevo.",
+    "sessionRetry": "Reintentar"
   },
   "backends": {
     "add": "Agregar backend",

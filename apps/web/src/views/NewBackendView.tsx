@@ -5,11 +5,9 @@ import { Server } from 'lucide-react';
 import { toLocalizedErrorMessage } from '../lib/backendErrors';
 import { useAsyncLoad } from '../hooks/useAsyncLoad';
 import { createBackend, listBackends } from '../services/backendService';
-import { Button } from '../components/ui/Button';
-import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { FieldHint, Input, Label, Select } from '../components/ui/Input';
+import { FieldHint } from '../components/ui/Fields';
 import { BreadcrumbBar } from '../components/layout/BreadcrumbBar';
-import { AppPage, PageHeaderCard } from '@rexezuge/web';
+import { AppPage, PageHeaderCard, Button, Card, CardHeader, CardTitle, Input, Label, Select } from '@rexezuge/web';
 
 export function NewBackendView({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   const navigate = useNavigate();
@@ -21,11 +19,11 @@ export function NewBackendView({ showNotice }: { showNotice: (kind: 'success' | 
   const [saving, setSaving] = useState(false);
 
   /**
-   * Existing backends are the candidate parents for the new one. Only live
-   * backends are offered: the service rejects a replica of a replica so the UI
-   * must not invite that choice. A failed load still leaves "Live Backend"
-   * usable — grouping is optional and purely presentational.
-   */
+  Existing backends are the candidate parents for the new one. Only live
+  backends are offered: the service rejects a replica of a replica so the UI
+  must not invite that choice. A failed load still leaves "Live Backend"
+  usable — grouping is optional and purely presentational.
+  */
   const { data: backends } = useAsyncLoad(listBackends, {
     onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadBackends', 'Failed To Load Backends.')),
   });
@@ -105,21 +103,12 @@ export function NewBackendView({ showNotice }: { showNotice: (kind: 'success' | 
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="new-backend-name">{t('backends.displayName', 'Display Name (Optional)')}</Label>
-              <Input
-                id="new-backend-name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                autoComplete="off"
-              />
+              <Input id="new-backend-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoComplete="off" />
               <FieldHint>{t('backends.displayNameHint', 'Shown Instead Of The Slug In Settings And Bucket Cards.')}</FieldHint>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="new-backend-replica-of">{t('backends.replicaOf', 'Replica Of')}</Label>
-              <Select
-                id="new-backend-replica-of"
-                value={replicaOf}
-                onChange={(e) => setReplicaOf(e.target.value)}
-              >
+              <Select id="new-backend-replica-of" value={replicaOf} onChange={(e) => setReplicaOf(e.target.value)}>
                 <option value="">{t('backends.liveBackend', 'Live Backend')}</option>
                 {replicaOptions.map((option) => (
                   <option key={option.slug} value={option.slug}>

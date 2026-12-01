@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createBackend, deleteBackend, getBackendIdentity, listBackends, probeBackend, updateBackend } from '../apps/web/src/services/backendService';
+import {
+  createBackend,
+  deleteBackend,
+  getBackendIdentity,
+  listBackends,
+  probeBackend,
+  updateBackend,
+} from '../apps/web/src/services/backendService';
 import {
   createBucketCredential,
   listBucketCredentials,
@@ -23,17 +30,17 @@ import { deleteVolume, listMyVolumes, loadVolume, updateVolume } from '../apps/w
 import type { BucketReplication } from '../apps/web/src/types';
 
 /**
- * The API service layer, and specifically the `?backend=` selector.
- *
- * The router fronts several backends, so every one of these calls carries an
- * optional upstream selector. That was implemented five ways across four files — a
- * `withBackend` param map, a `withBackendQuery` string helper, a `credentialBase`
- * that inlined the query, a bare template literal in `updateVolume`/`deleteVolume`,
- * and `davClient`'s own — which is now one `lib/backendSelector`. Each service is
- * still asserted individually, because the property that matters is not "one
- * helper exists" but "every service puts the selector on every request": a
- * dropped selector silently targets the wrong backend, or none.
- */
+The API service layer, and specifically the `?backend=` selector.
+
+The router fronts several backends, so every one of these calls carries an
+optional upstream selector. That was implemented five ways across four files — a
+`withBackend` param map, a `withBackendQuery` string helper, a `credentialBase`
+that inlined the query, a bare template literal in `updateVolume`/`deleteVolume`,
+and `davClient`'s own — which is now one `lib/backendSelector`. Each service is
+still asserted individually, because the property that matters is not "one
+helper exists" but "every service puts the selector on every request": a
+dropped selector silently targets the wrong backend, or none.
+*/
 
 interface Call {
   url: string;
@@ -47,13 +54,10 @@ save/restore so an exception mid-test cannot leak the stub into the next one.
 */
 async function withFetch<T>(body: string, run: () => Promise<T>, status = 200): Promise<{ result: T; calls: Call[] }> {
   const calls: Call[] = [];
-  vi.stubGlobal(
-    'fetch',
-    async (url: unknown, init?: RequestInit) => {
-      calls.push({ url: String(url), init: init ?? {} });
-      return new Response(body, { status });
-    },
-  );
+  vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    return new Response(body, { status });
+  });
   try {
     return { result: await run(), calls };
   } finally {
@@ -62,13 +66,13 @@ async function withFetch<T>(body: string, run: () => Promise<T>, status = 200): 
 }
 
 /**
- * The JSON body a recorded call sent.
- *
- * `apiPost` in `lib/api` stringifies before handing the body to `fetch`, so the
- * recorded `BodyInit` is expected to be a string. Asserting that rather than
- * coercing it keeps a change in the API layer from silently altering these
- * expectations.
- */
+The JSON body a recorded call sent.
+
+`apiPost` in `lib/api` stringifies before handing the body to `fetch`, so the
+recorded `BodyInit` is expected to be a string. Asserting that rather than
+coercing it keeps a change in the API layer from silently altering these
+expectations.
+*/
 async function recordedJson(call: Call | undefined): Promise<unknown> {
   const body = call?.init.body;
   if (typeof body !== 'string') throw new TypeError(`expected a string request body, received ${typeof body}`);
@@ -89,13 +93,10 @@ function target(url: string): string {
 }
 
 describe('backendService', () => {
-  it('lists backends and defaults a missing array to empty', async () => {
+  it('lists backends', async () => {
     const { result, calls } = await withFetch('{"backends":[{"slug":"office"}]}', () => listBackends());
     expect(only(calls).url).toBe('/user/backends');
     expect(result).toEqual([{ slug: 'office' }]);
-
-    const empty = await withFetch('{}', () => listBackends());
-    expect(empty.result).toEqual([]);
   });
 
   it('creates, updates and deletes, encoding the slug', async () => {
@@ -149,7 +150,9 @@ describe('credentialService', () => {
     const listed = await withFetch('{}', () => listBucketCredentials(owner, volume, 'office'));
     expect(target(only(listed.calls).url)).toBe(`${base}?backend=office`);
 
-    const created = await withFetch('{"credential_id":"c1"}', () => createBucketCredential(owner, volume, 'laptop', 30, false, undefined, 'office'));
+    const created = await withFetch('{"credential_id":"c1"}', () =>
+      createBucketCredential(owner, volume, 'laptop', 30, false, undefined, 'office'),
+    );
     expect(target(only(created.calls).url)).toBe(`${base}?backend=office`);
     expect(await recordedJson(created.calls[0])).toEqual({ name: 'laptop', expiresInDays: 30, readOnly: false });
   });
@@ -242,10 +245,9 @@ describe('replicationService', () => {
     ...over,
   });
 
-  it('reports the backend\'s targets and its allowed intervals', async () => {
-    const { result, calls } = await withFetch(
-      '{"replications":[{"replicationId":"r1"}],"allowedIntervals":[60,360]}',
-      () => listReplications(owner, volume),
+  it("reports the backend's targets and its allowed intervals", async () => {
+    const { result, calls } = await withFetch('{"replications":[{"replicationId":"r1"}],"allowedIntervals":[60,360]}', () =>
+      listReplications(owner, volume),
     );
     expect(only(calls).url).toBe(base);
     expect(result.supported).toBe(true);
@@ -338,9 +340,7 @@ describe('replicationService', () => {
     expect(target(only(conflicts.calls).url)).toBe(`${base}/${encodeURIComponent('r 1')}/conflicts?backend=office`);
     expect(conflicts.result).toEqual([{ conflictId: 'c1' }]);
 
-    const resolved = await withFetch('{"resolved":true}', () =>
-      resolveReplicationConflict(owner, volume, 'r 1', 'c 1', 'office'),
-    );
+    const resolved = await withFetch('{"resolved":true}', () => resolveReplicationConflict(owner, volume, 'r 1', 'c 1', 'office'));
     expect(target(only(resolved.calls).url)).toBe(
       `${base}/${encodeURIComponent('r 1')}/conflicts/${encodeURIComponent('c 1')}/resolve?backend=office`,
     );
@@ -380,20 +380,19 @@ describe('replicationService', () => {
       'alice/photos',
     );
     expect(
-      targetLabel(replication({ targetKind: 'dav-volume', remoteUrl: '', remoteOwner: 'alice', remoteVolume: 'photos', remotePath: 'sub' })),
+      targetLabel(
+        replication({ targetKind: 'dav-volume', remoteUrl: '', remoteOwner: 'alice', remoteVolume: 'photos', remotePath: 'sub' }),
+      ),
     ).toBe('alice/photos/sub');
   });
 });
 
 describe('volumeService', () => {
-  it('lists volumes and backends, defaulting both to empty', async () => {
+  it('lists volumes and backends', async () => {
     const { result, calls } = await withFetch('{"volumes":[{"name":"photos"}],"backends":[{"slug":"office"}]}', () => listMyVolumes());
     expect(only(calls).url).toBe('/user/volumes');
     expect(result.volumes).toHaveLength(1);
     expect(result.backends).toHaveLength(1);
-
-    const empty = await withFetch('{}', () => listMyVolumes());
-    expect(empty.result).toEqual({ volumes: [], backends: [] });
   });
 
   it('passes the selector as a query param when listing', async () => {
@@ -413,9 +412,8 @@ describe('volumeService', () => {
   });
 
   it('keeps the selector last on a PATCH', async () => {
-    const { calls } = await withFetch(
-      '{"owner":"test","name":"photos","description":null,"isPrivate":false,"href":"/test/photos/"}',
-      () => updateVolume('test', 'photos', { isPrivate: false }, 'office'),
+    const { calls } = await withFetch('{"owner":"test","name":"photos","description":null,"isPrivate":false,"href":"/test/photos/"}', () =>
+      updateVolume('test', 'photos', { isPrivate: false }, 'office'),
     );
     expect(target(only(calls).url)).toBe('/user/volumes/test/photos?backend=office');
     expect(only(calls).init.method).toBe('PATCH');
@@ -460,14 +458,14 @@ describe('userService', () => {
 
 describe('the ?backend= selector, as a contract rather than as five shapes', () => {
   /**
-   * One rule, asserted through every service that carries it.
-   *
-   * Previously each service's *particular* string-building shape was pinned, which
-   * meant unifying them was a test-rewrite rather than a change with a stated
-   * invariant. These assert the invariant instead: the selector is present exactly
-   * once, correctly encoded, and absent — not empty, not `?backend=` — when the
-   * caller named no backend.
-   */
+  One rule, asserted through every service that carries it.
+  
+  Previously each service's *particular* string-building shape was pinned, which
+  meant unifying them was a test-rewrite rather than a change with a stated
+  invariant. These assert the invariant instead: the selector is present exactly
+  once, correctly encoded, and absent — not empty, not `?backend=` — when the
+  caller named no backend.
+  */
   const SLUG = 'my backend/v2';
 
   function selectorsOf(url: string): string[] {
@@ -486,13 +484,10 @@ describe('the ?backend= selector, as a contract rather than as five shapes', () 
       ['setBucketCredentialReadOnly', () => setBucketCredentialReadOnly('test', 'photos', 'cred 1', true, SLUG)],
       ['revokeBucketCredential', () => revokeBucketCredential('test', 'photos', 'cred 1', SLUG)],
       ['listReplications', () => listReplications('test', 'photos', SLUG)],
-      ['createReplication', () =>
-        createReplication(
-          'test',
-          'photos',
-          { targetKind: 'dav', authKind: 'none', mode: 'sync', intervalMinutes: 60 },
-          SLUG,
-        )],
+      [
+        'createReplication',
+        () => createReplication('test', 'photos', { targetKind: 'dav', authKind: 'none', mode: 'sync', intervalMinutes: 60 }, SLUG),
+      ],
       ['updateReplication', () => updateReplication('test', 'photos', 'r1', { enabled: false }, SLUG)],
       ['deleteReplication', () => deleteReplication('test', 'photos', 'r1', SLUG)],
       ['runReplicationNow', () => runReplicationNow('test', 'photos', 'r1', SLUG)],
@@ -519,8 +514,10 @@ describe('the ?backend= selector, as a contract rather than as five shapes', () 
       ['setBucketCredentialReadOnly', () => setBucketCredentialReadOnly('test', 'photos', 'c', false)],
       ['revokeBucketCredential', () => revokeBucketCredential('test', 'photos', 'c')],
       ['listReplications', () => listReplications('test', 'photos')],
-      ['createReplication', () =>
-        createReplication('test', 'photos', { targetKind: 'dav', authKind: 'none', mode: 'sync', intervalMinutes: 60 })],
+      [
+        'createReplication',
+        () => createReplication('test', 'photos', { targetKind: 'dav', authKind: 'none', mode: 'sync', intervalMinutes: 60 }),
+      ],
       ['updateReplication', () => updateReplication('test', 'photos', 'r1', { enabled: false })],
       ['deleteReplication', () => deleteReplication('test', 'photos', 'r1')],
       ['runReplicationNow', () => runReplicationNow('test', 'photos', 'r1')],

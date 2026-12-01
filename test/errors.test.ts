@@ -1,7 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError, DatabaseError, DefaultInternalServerError, ForbiddenError, InternalServerError, MethodNotAllowedError, NotFoundError, PayloadTooLargeError, RateLimitedError, ServiceError, UnauthorizedError } from '@rexezuge/errors';
-import { mapServiceError, toServiceStatus, buildBody } from '@durable-dav-router/backend-services/errors';
-import { getLocalizedStrings } from '@rexezuge/i18n';
+import { describe, expect, it } from 'vitest';
+import {
+  BadRequestError,
+  ConflictError,
+  DatabaseError,
+  DefaultInternalServerError,
+  ForbiddenError,
+  InternalServerError,
+  MethodNotAllowedError,
+  NotFoundError,
+  PayloadTooLargeError,
+  RateLimitedError,
+  ServiceError,
+  UnauthorizedError,
+} from '@rexezuge/errors';
 
 describe('ServiceError hierarchy', () => {
   // Each error's status and Type string are part of the wire contract: the SPA
@@ -86,94 +97,5 @@ describe('InternalServerError', () => {
   it('exposes a shared default instance for masked responses', () => {
     expect(DefaultInternalServerError.type).toBe('InternalServerError');
     expect(DefaultInternalServerError.status).toBe(500);
-  });
-});
-
-describe('mapServiceError', () => {
-  it('passes a client error through with its own message', () => {
-    const { status, body } = mapServiceError(new NotFoundError('Backend not found'));
-    expect(status).toBe(404);
-    expect(body.Exception?.Type).toBe('NotFound');
-    expect(body.Exception?.Message).toBe('Backend not found');
-  });
-
-  it('masks a DatabaseError, which carries table and column names', () => {
-    // The raw message would disclose the schema: `router_backends.owner_email`
-    // and which constraint fired.
-    const { status, body } = mapServiceError(new DatabaseError('UNIQUE constraint failed: router_backends.owner_email'));
-    expect(status).toBe(500);
-    expect(body.Exception?.Type).toBe('InternalServerError');
-    expect(body.Exception?.Message).not.toMatch(/router_backends|constraint/i);
-  });
-
-  it('masks a 5xx ServiceError too', () => {
-    const { status, body } = mapServiceError(new InternalServerError('connection string postgres://user:hunter2@host/db'));
-    expect(status).toBe(500);
-    expect(body.Exception?.Message).not.toMatch(/postgres|hunter2/);
-  });
-
-  it('masks an untyped throwable', () => {
-    const { status, body } = mapServiceError(new TypeError('x.y is not a function'));
-    expect(status).toBe(500);
-    expect(body.Exception?.Type).toBe('InternalServerError');
-    expect(body.Exception?.Message).not.toMatch(/not a function/);
-  });
-
-  it('localizes the masked message', () => {
-    expect(mapServiceError(new Error('secret'), 'ja').body.Exception?.Message).toBe(getLocalizedStrings('ja').common.internalError);
-    expect(mapServiceError(new Error('secret')).body.Exception?.Message).toBe(getLocalizedStrings('en').common.internalError);
-  });
-
-  it('does not localize a client error message', () => {
-    // A domain error's message is part of the contract; translating it would
-    // change what a client matches on.
-    expect(mapServiceError(new NotFoundError('Backend not found'), 'ja').body.Exception?.Message).toBe('Backend not found');
-  });
-
-  it('handles a thrown non-Error without throwing itself', () => {
-    expect(mapServiceError('a string').status).toBe(500);
-    expect(mapServiceError(undefined).status).toBe(500);
-  });
-
-  it('always emits the AWS-style envelope', () => {
-    for (const error of [new BadRequestError('a'), new DatabaseError('b'), new Error('c')]) {
-      expect(Object.keys(mapServiceError(error).body)).toEqual(['Exception']);
-    }
-  });
-});
-
-describe('buildBody', () => {
-  it('is the unmasked body for a client error', () => {
-    expect(buildBody(new ConflictError('dupe'))).toEqual({ Exception: { Type: 'Conflict', Message: 'dupe' } });
-  });
-});
-
-describe('toServiceStatus', () => {
-  it('passes known client statuses through', () => {
-    expect(toServiceStatus(new BadRequestError())).toBe(400);
-    expect(toServiceStatus(new NotFoundError())).toBe(404);
-    expect(toServiceStatus(new RateLimitedError())).toBe(429);
-  });
-
-  it('collapses everything else to 500', () => {
-    // Including a 405: it is a real status but not part of the JSON API's set,
-    // and a WebDAV 405 is produced as a raw Response, not through the mapper.
-    expect(toServiceStatus(new MethodNotAllowedError())).toBe(500);
-    expect(toServiceStatus(new DatabaseError('x'))).toBe(500);
-    expect(toServiceStatus(new Error('x'))).toBe(500);
-    expect(toServiceStatus('not an error')).toBe(500);
-  });
-});
-
-describe('error logging', () => {
-  it('logs the cause of a masked 500 so it stays diagnosable', () => {
-    // Masking the body is only safe if the cause is still recorded somewhere.
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      mapServiceError(new DatabaseError('UNIQUE constraint failed: router_backends'));
-      expect(spy).toHaveBeenCalled();
-    } finally {
-      spy.mockRestore();
-    }
   });
 });

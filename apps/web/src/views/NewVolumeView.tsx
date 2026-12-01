@@ -5,13 +5,10 @@ import { FolderPlus, Loader2 } from 'lucide-react';
 import { toLocalizedErrorMessage } from '../lib/backendErrors';
 import { useAsyncLoad } from '../hooks/useAsyncLoad';
 import { getBackendIdentity, listBackends } from '../services/backendService';
-import { apiPost } from '../lib/api';
-import { Button } from '../components/ui/Button';
-import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { Checkbox, FieldHint, Input, Label, Select } from '../components/ui/Input';
+import { createVolume } from '../services/volumeService';
+import { Checkbox, FieldHint } from '../components/ui/Fields';
 import { BreadcrumbBar } from '../components/layout/BreadcrumbBar';
-import { AppPage, PageHeaderCard } from '@rexezuge/web';
-
+import { AppPage, PageHeaderCard, Button, Card, CardHeader, CardTitle, Input, Label, Select } from '@rexezuge/web';
 
 export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   type OwnerState =
@@ -25,25 +22,25 @@ export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | '
   const [saving, setSaving] = useState(false);
 
   /**
-   * The backend list, and with it a preselection when there is only one.
-   *
-   * A failure is silent by design: the page's whole purpose is to create a bucket
-   * on a backend, and with the list empty the form already says "select a backend
-   * first". An error banner on top of that would describe a problem the user
-   * cannot act on from this page.
-   */
-  const { data: backends } = useAsyncLoad(listBackends, { onError: () => undefined });
+  The backend list, and with it a preselection when there is only one.
+  
+  A failure is silent by design: the page's whole purpose is to create a bucket
+  on a backend, and with the list empty the form already says "select a backend
+  first". An error banner on top of that would describe a problem the user
+  cannot act on from this page.
+  */
+  const { data: backends } = useAsyncLoad(listBackends, { onError: () => {} });
   const rows = backends ?? [];
 
   /**
-   * The selected backend, derived rather than stored.
-   *
-   * Only auto-selected when the list resolves to exactly one — more than one and
-   * the choice is the user's, none and there is nothing to pick. Deriving it
-   * during render instead of pushing it into an effect keeps the selection and
-   * the list from ever disagreeing: an effect that fired on the list would also
-   * fire on the user's own choice and fight it.
-   */
+  The selected backend, derived rather than stored.
+  
+  Only auto-selected when the list resolves to exactly one — more than one and
+  the choice is the user's, none and there is nothing to pick. Deriving it
+  during render instead of pushing it into an effect keeps the selection and
+  the list from ever disagreeing: an effect that fired on the list would also
+  fire on the user's own choice and fight it.
+  */
   const backend = chosen ?? (rows.length === 1 ? (rows[0]?.slug ?? '') : '');
 
   // Usernames live on backends (same email may own different handles per
@@ -87,11 +84,7 @@ export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | '
     }
     setSaving(true);
     try {
-      const created = await apiPost<{ owner: string; name: string }>(`/user/volumes?backend=${encodeURIComponent(backend.trim())}`, {
-        owner: ownerUsername,
-        name: name.trim(),
-        isPrivate,
-      });
+      const created = await createVolume(backend.trim(), { owner: ownerUsername, name: name.trim(), isPrivate });
       showNotice('success', t('volumes.volumeCreated', 'Bucket {{fullName}} Created.', { fullName: `${created.owner}/${created.name}` }));
       void navigate(`/${created.owner}/${created.name}?backend=${encodeURIComponent(backend.trim())}`);
     } catch (error) {

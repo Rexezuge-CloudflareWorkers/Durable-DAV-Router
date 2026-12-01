@@ -1,38 +1,39 @@
 import type { BucketReplication, ReplicationConflict } from '../types';
-import { apiDelete, apiGet, apiPatch, apiPost, getBackendErrorStatus } from '../lib/api';
+import { getBackendErrorStatus } from '../lib/api';
+import { apiClient } from './apiClient';
 import { withBackendSelector } from '../lib/backendSelector';
 
 /**
- * Intervals the UI offers, in minutes.
- *
- * Mirrored from the backend's `REPLICATION_INTERVALS`. The backend validates
- * against its own closed list and answers a `400` for anything else, so this copy
- * exists only to render a dropdown that cannot produce an invalid choice before
- * the server list arrives — the backend remains the enforcement point.
- */
+Intervals the UI offers, in minutes.
+
+Mirrored from the backend's `REPLICATION_INTERVALS`. The backend validates
+against its own closed list and answers a `400` for anything else, so this copy
+exists only to render a dropdown that cannot produce an invalid choice before
+the server list arrives — the backend remains the enforcement point.
+*/
 export const REPLICATION_INTERVALS = [15, 60, 360, 720, 1440, 10_080] as const;
 
 /**
- * The modes the UI offers, mirrored from the backend's `REPLICATION_MODES`.
- *
- * The same arrangement as the intervals above: a local copy so the dropdown
- * cannot render blank or offer a value the server will reject, with the backend
- * remaining the enforcement point. Unlike the intervals there is no server-sent
- * list to reconcile against — `GET /replications` returns `allowedIntervals` but
- * no modes — so the router cannot hide an option a particular backend does not
- * support, and does not try. A backend predating `pull-only` answers `400` for
- * it, which reaches the notice bar through the ordinary error path.
- *
- * `pull-only` is the one-way import: the remote is the sole writer, nothing is
- * ever pushed back, and — with `mirrorDeletions` — local paths the remote lacks
- * are removed rather than kept.
- *
- * `copy-only` is the one-way export: this bucket is the sole writer and the
- * remote is a mirror of it. What the *remote* does with a file this bucket does
- * not have depends on the backend's version — a current one copies the file
- * back, an older one leaves the mirror short — so the router's copy promises
- * only what every version agrees on: nothing here is ever changed by a sync.
- */
+The modes the UI offers, mirrored from the backend's `REPLICATION_MODES`.
+
+The same arrangement as the intervals above: a local copy so the dropdown
+cannot render blank or offer a value the server will reject, with the backend
+remaining the enforcement point. Unlike the intervals there is no server-sent
+list to reconcile against — `GET /replications` returns `allowedIntervals` but
+no modes — so the router cannot hide an option a particular backend does not
+support, and does not try. A backend predating `pull-only` answers `400` for
+it, which reaches the notice bar through the ordinary error path.
+
+`pull-only` is the one-way import: the remote is the sole writer, nothing is
+ever pushed back, and — with `mirrorDeletions` — local paths the remote lacks
+are removed rather than kept.
+
+`copy-only` is the one-way export: this bucket is the sole writer and the
+remote is a mirror of it. What the *remote* does with a file this bucket does
+not have depends on the backend's version — a current one copies the file
+back, an older one leaves the mirror short — so the router's copy promises
+only what every version agrees on: nothing here is ever changed by a sync.
+*/
 export const REPLICATION_MODES = ['keep-both', 'sync', 'pull-only', 'copy-only'] as const;
 
 export type ReplicationMode = (typeof REPLICATION_MODES)[number];
@@ -74,9 +75,7 @@ owned, and the backend answers `404` for a foreign volume too, so a caller who
 does not own the bucket never reaches this call. `VolumeSettingsTab` renders the
 card inside its `detail` gate for exactly that reason.
 */
-export type ReplicationSupport =
-  | { supported: false }
-  | { supported: true; replications: BucketReplication[]; allowedIntervals: number[] };
+export type ReplicationSupport = { supported: false } | { supported: true; replications: BucketReplication[]; allowedIntervals: number[] };
 
 /**
 The backend's base for one bucket's replications, with an optional suffix.
@@ -95,10 +94,7 @@ silently targets the wrong one) and the user sees an empty target list on a buck
 that has three.
 */
 function replicationUrl(owner: string, volume: string, suffix: string, backend?: string | null): string {
-  return withBackendSelector(
-    `/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}/replications${suffix}`,
-    backend,
-  );
+  return withBackendSelector(`/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}/replications${suffix}`, backend);
 }
 
 function replicationBase(owner: string, volume: string, backend?: string | null): string {
@@ -106,15 +102,15 @@ function replicationBase(owner: string, volume: string, backend?: string | null)
 }
 
 /**
- * Targets configured for one bucket, or the reason there are none to report.
- *
- * The unsupported case resolves rather than throws: it is an answer about the
- * backend, not a failure of this request, and routing it through the throw path
- * would put a version-skew notice in the error bar where it reads as a fault.
- */
+Targets configured for one bucket, or the reason there are none to report.
+
+The unsupported case resolves rather than throws: it is an answer about the
+backend, not a failure of this request, and routing it through the throw path
+would put a version-skew notice in the error bar where it reads as a fault.
+*/
 export async function listReplications(owner: string, volume: string, backend?: string | null): Promise<ReplicationSupport> {
   try {
-    const data = await apiGet<{ replications?: BucketReplication[]; allowedIntervals?: number[] }>(
+    const data = await apiClient.get<{ replications?: BucketReplication[]; allowedIntervals?: number[] }>(
       replicationBase(owner, volume, backend),
     );
     return {
@@ -139,13 +135,13 @@ export type CreateReplicationInput = {
   secret?: string;
   mode: ReplicationMode;
   /**
-   * `pull-only` only: delete local paths the remote does not have, making this an
-   * exact mirror rather than a safe copy. Omitted for every other mode — the
-   * backend refuses it there, so sending it is a `400` rather than a no-op, and
-   * sending `false` is worse than sending nothing: it is a field an older
-   * backend silently ignores, which reads as "accepted" for a setting it never
-   * stored.
-   */
+  `pull-only` only: delete local paths the remote does not have, making this an
+  exact mirror rather than a safe copy. Omitted for every other mode — the
+  backend refuses it there, so sending it is a `400` rather than a no-op, and
+  sending `false` is worse than sending nothing: it is a field an older
+  backend silently ignores, which reads as "accepted" for a setting it never
+  stored.
+  */
   mirrorDeletions?: boolean;
   intervalMinutes: number;
   enabled?: boolean;
@@ -157,7 +153,7 @@ export async function createReplication(
   input: CreateReplicationInput,
   backend?: string | null,
 ): Promise<BucketReplication> {
-  const data = await apiPost<{ replication: BucketReplication }>(replicationBase(owner, volume, backend), input);
+  const data = await apiClient.post<{ replication: BucketReplication }>(replicationBase(owner, volume, backend), input);
   return data.replication;
 }
 
@@ -168,37 +164,32 @@ export async function updateReplication(
   patch: { mode?: ReplicationMode; mirrorDeletions?: boolean; intervalMinutes?: number; enabled?: boolean },
   backend?: string | null,
 ): Promise<BucketReplication> {
-  const data = await apiPatch<{ replication: BucketReplication }>(
+  const data = await apiClient.patch<{ replication: BucketReplication }>(
     replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend),
     patch,
   );
   return data.replication;
 }
 
-export async function deleteReplication(
-  owner: string,
-  volume: string,
-  replicationId: string,
-  backend?: string | null,
-): Promise<void> {
-  await apiDelete<{ ok: boolean }>(replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend));
+export async function deleteReplication(owner: string, volume: string, replicationId: string, backend?: string | null): Promise<void> {
+  await apiClient.delete<{ ok: boolean }>(replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}`, backend));
 }
 
 /**
- * Ask for one slice immediately.
- *
- * `started` (202) is the normal answer: the backend detaches the work into
- * `waitUntil` and returns, because a slice runs for tens of seconds and a client
- * timeout would look like a failed sync that had in fact succeeded. The UI must
- * report `started` as success rather than as a no-op.
- */
+Ask for one slice immediately.
+
+`started` (202) is the normal answer: the backend detaches the work into
+`waitUntil` and returns, because a slice runs for tens of seconds and a client
+timeout would look like a failed sync that had in fact succeeded. The UI must
+report `started` as success rather than as a no-op.
+*/
 export async function runReplicationNow(
   owner: string,
   volume: string,
   replicationId: string,
   backend?: string | null,
 ): Promise<{ sync: 'started' | 'done'; status?: string; error?: string | null }> {
-  return apiPost<{ sync: 'started' | 'done'; status?: string; error?: string | null }>(
+  return apiClient.post<{ sync: 'started' | 'done'; status?: string; error?: string | null }>(
     replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}/run`, backend),
     {},
   );
@@ -210,19 +201,19 @@ export async function listReplicationConflicts(
   replicationId: string,
   backend?: string | null,
 ): Promise<ReplicationConflict[]> {
-  const data = await apiGet<{ conflicts?: ReplicationConflict[] }>(
+  const data = await apiClient.get<{ conflicts?: ReplicationConflict[] }>(
     replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}/conflicts`, backend),
   );
   return data.conflicts ?? [];
 }
 
 /**
- * Mark one recorded decision reconciled.
- *
- * Idempotent on the backend: a second call answers `resolved: false` rather than
- * `404`, because a client retrying after a dropped response must not be told the
- * decision does not exist.
- */
+Mark one recorded decision reconciled.
+
+Idempotent on the backend: a second call answers `resolved: false` rather than
+`404`, because a client retrying after a dropped response must not be told the
+decision does not exist.
+*/
 export async function resolveReplicationConflict(
   owner: string,
   volume: string,
@@ -230,13 +221,8 @@ export async function resolveReplicationConflict(
   conflictId: string,
   backend?: string | null,
 ): Promise<boolean> {
-  const data = await apiPost<{ resolved: boolean }>(
-    replicationUrl(
-      owner,
-      volume,
-      `/${encodeURIComponent(replicationId)}/conflicts/${encodeURIComponent(conflictId)}/resolve`,
-      backend,
-    ),
+  const data = await apiClient.post<{ resolved: boolean }>(
+    replicationUrl(owner, volume, `/${encodeURIComponent(replicationId)}/conflicts/${encodeURIComponent(conflictId)}/resolve`, backend),
     {},
   );
   return data.resolved;

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "migrations": [
+    {
+      "name": "0001_router_init.sql",
+      "sha256": "45fd35238bfa01c663e11c2d30f1453121432859826dab8e567f8ead4e594776"
+    },
+    {
+      "name": "0002_router_drop_username.sql",
+      "sha256": "4991f8eaaae75731ca9de3d24248e4a6149ea6872d96bab182d04d7c69b32b89"
+    },
+    {
+      "name": "0003_router_backend_owner_email_nocase.sql",
+      "sha256": "3c149cf9e88e36f5ff5e32b1717ed1ea3f79221556083bf5534c39f083fd02dd"
+    },
+    {
+      "name": "0004_router_user_identity.sql",
+      "sha256": "580239407156a1c6d5e0ceb60950d443f2f50a724340ab70e01a8c54fda927e4"
+    },
+    {
+      "name": "0005_router_backend_replica_of.sql",
+      "sha256": "d3b8a30eda019eb963484a607dee2af2bf53175d5bb64ca15fe407387e8fdc17"
+    }
+  ]
+}

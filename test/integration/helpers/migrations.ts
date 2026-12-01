@@ -1,15 +1,15 @@
 /**
- * Minimal SQL statement splitter for SQLite migration files.
- *
- * Handles: single/double/backtick quoted strings (incl. `''` escapes),
- * `--` line comments, `/* ... *\/` block comments. Semicolons inside strings
- * or comments do not split. Skips comment-only statements.
- *
- * Trigger-aware: `CREATE TRIGGER ... BEGIN ...; ... END;` bodies contain
- * semicolons that must not split. The splitter tracks the outermost
- * BEGIN/END depth after a CREATE TRIGGER header and only splits on the
- * terminating semicolon after the final END.
- */
+Minimal SQL statement splitter for SQLite migration files.
+
+Handles: single/double/backtick quoted strings (incl. `''` escapes),
+`--` line comments, `/* ... *\/` block comments. Semicolons inside strings
+or comments do not split. Skips comment-only statements.
+
+Trigger-aware: `CREATE TRIGGER ... BEGIN ...; ... END;` bodies contain
+semicolons that must not split. The splitter tracks the outermost
+BEGIN/END depth after a CREATE TRIGGER header and only splits on the
+terminating semicolon after the final END.
+*/
 
 declare const __INTEGRATION_MIGRATIONS__: Record<string, string>;
 
@@ -178,12 +178,12 @@ export function resetAppliedMigrations(): void {
 }
 
 /**
- * Apply every migration.
- *
- * D1 wraps a whole migration file in one implicit transaction, so each file is
- * applied statement-by-statement here to match that granularity closely enough
- * for assertion purposes. See `applyMigrationsUpTo` for partial application.
- */
+Apply every migration.
+
+D1 wraps a whole migration file in one implicit transaction, so each file is
+applied statement-by-statement here to match that granularity closely enough
+for assertion purposes. See `applyMigrationsUpTo` for partial application.
+*/
 export async function applyMigrations(db: D1Database): Promise<void> {
   for (const file of migrationFiles()) {
     await applyFile(db, file);
@@ -191,9 +191,9 @@ export async function applyMigrations(db: D1Database): Promise<void> {
 }
 
 /**
- * Apply migrations up to and including `lastFile`, so a test can seed rows in
- * the schema state that a later migration must not destroy.
- */
+Apply migrations up to and including `lastFile`, so a test can seed rows in
+the schema state that a later migration must not destroy.
+*/
 export async function applyMigrationsUpTo(db: D1Database, lastFile: string): Promise<void> {
   const all = migrationFiles();
   const cut = all.indexOf(lastFile);

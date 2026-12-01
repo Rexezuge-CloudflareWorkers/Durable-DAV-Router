@@ -23,11 +23,11 @@ interface EmailRecord {
 }
 
 /**
- * Two maps, so the anchor table and the registry cannot drift apart in the
- * double. String matching is exact and case-sensitive, as on D1: the DAOs
- * lowercase the *parameter* precisely so the comparison stays exact, and a
- * double that folded both sides would make a wrong predicate look right.
- */
+Two maps, so the anchor table and the registry cannot drift apart in the
+double. String matching is exact and case-sensitive, as on D1: the DAOs
+lowercase the *parameter* precisely so the comparison stays exact, and a
+double that folded both sides would make a wrong predicate look right.
+*/
 function harness() {
   const users = new Map<string, UserRecord>();
   const emails = new Map<string, EmailRecord>();
@@ -72,10 +72,13 @@ function harness() {
       }
     }),
   };
-  const identity = new UserIdentityService({ DB: {} as D1Queryable }, {
-    userDAO: () => Promise.resolve(userDAO as unknown as UserDAO),
-    userEmailDAO: () => Promise.resolve(userEmailDAO as unknown as UserEmailDAO),
-  });
+  const identity = new UserIdentityService(
+    { DB: {} as D1Queryable },
+    {
+      userDAO: () => Promise.resolve(userDAO as unknown as UserDAO),
+      userEmailDAO: () => Promise.resolve(userEmailDAO as unknown as UserEmailDAO),
+    },
+  );
   return { identity, users, emails, userDAO, userEmailDAO };
 }
 

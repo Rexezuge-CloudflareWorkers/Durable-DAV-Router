@@ -2,25 +2,34 @@ import { describe, expect, it, beforeAll } from 'vitest';
 import { env, SELF } from 'cloudflare:test';
 import { setupIntegrationTest, seedBackend } from '../helpers/setup';
 
-
 const OWNER = 'test@example.com';
 
 /**
- * End-to-end coverage of the authenticated JSON API against real D1.
- *
- * These run through `SELF.fetch`, so they exercise the whole chain: Hono
- * routing, the auth middleware, the per-request DI scope, the DAO layer with
- * genuine SQL, and the error mapping. The unit suite stubs D1, which is exactly
- * why a predicate bug could hide there while every real query did a full table
- * scan.
- */
+End-to-end coverage of the authenticated JSON API against real D1.
+
+These run through `SELF.fetch`, so they exercise the whole chain: Hono
+routing, the auth middleware, the per-request DI scope, the DAO layer with
+genuine SQL, and the error mapping. The unit suite stubs D1, which is exactly
+why a predicate bug could hide there while every real query did a full table
+scan.
+*/
 describe('router authenticated API (integration)', () => {
   type TestEnv = Record<string, unknown> & { DB: D1Database };
   beforeAll(async () => {
     await setupIntegrationTest(env as unknown as TestEnv, OWNER);
   });
 
-  const get = (path: string, init?: RequestInit) => SELF.fetch(new Request(`https://router${path}`, init));
+  // Shaped the way the SPA sends a `/user/*` mutation: same-origin `Origin`, and JSON when there is a body. The WebDAV plane
+  // (`/:owner/:volume/*`) needs neither.
+  const get = (path: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    const method = init?.method ?? 'GET';
+    if (path.startsWith('/user/') && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      if (!headers.has('Origin')) headers.set('Origin', 'https://router');
+      if (init?.body !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    }
+    return SELF.fetch(new Request(`https://router${path}`, { ...init, headers }));
+  };
 
   describe('authentication', () => {
     it('answers /health without any identity', async () => {
@@ -254,7 +263,7 @@ describe('router authenticated API (integration)', () => {
       const result = await (env as unknown as TestEnv).DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
         .bind(...values)
         .all();
-      return result.results.map((row) => ((row as { detail?: string }).detail ?? '')).join(' | ');
+      return result.results.map((row) => (row as { detail?: string }).detail ?? '').join(' | ');
     };
 
     it('serves owner+slug lookups from an index', async () => {
@@ -323,7 +332,13 @@ describe('router authenticated API (integration)', () => {
       // More than one 50-row chunk, with case variants and blanks mixed in.
       const emails = Array.from({ length: 120 }, (_, i) => `Batch${i}-${Date.now()}@example.com`);
       for (const email of emails) await dao.upsertUser(email, now);
-      const found = await dao.getByEmails([...emails, emails[0]?.toUpperCase() ?? '', '', ' '.repeat(3), ...emails.map((e) => e.toUpperCase())]);
+      const found = await dao.getByEmails([
+        ...emails,
+        emails[0]?.toUpperCase() ?? '',
+        '',
+        ' '.repeat(3),
+        ...emails.map((e) => e.toUpperCase()),
+      ]);
       expect(found).toHaveLength(emails.length);
     });
 

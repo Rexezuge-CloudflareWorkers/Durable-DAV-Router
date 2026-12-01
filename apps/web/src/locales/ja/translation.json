@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "認証情報を更新できませんでした。",
     "failedToUpdateVolume": "バケットを更新できませんでした。",
     "failedToUpload": "ファイルをアップロードできませんでした。",
-    "languageLoadFailed": "言語を読み込めませんでした。",
     "languageSaveFailed": "言語を保存できませんでした。",
     "pageNotFound": "ページが見つかりません",
     "pageNotFoundDescription": "要求したページは存在しません。",
@@ -218,7 +217,10 @@
     "failedToRunReplication": "同期を実行できませんでした。",
     "failedToDeleteReplication": "レプリケーションを削除できませんでした。",
     "failedToResolveConflict": "解決済みに設定できませんでした。",
-    "failedToLoadReplicationDecisions": "決定を読み込めませんでした。"
+    "failedToLoadReplicationDecisions": "決定を読み込めませんでした。",
+    "sessionLoadFailedTitle": "アカウントを読み込めません",
+    "sessionLoadFailed": "セッションを確認できませんでした。もう一度お試しください。",
+    "sessionRetry": "再試行"
   },
   "backends": {
     "add": "バックエンドを追加",

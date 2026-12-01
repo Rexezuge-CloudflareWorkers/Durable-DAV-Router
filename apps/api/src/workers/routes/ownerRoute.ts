@@ -16,20 +16,15 @@ import type { CachedRoute } from '@durable-dav-router/backend-services/router';
 import type { AutoResolution } from '@durable-dav-router/backend-services/router';
 import type { RoutableBackend } from '@durable-dav-router/backend-services/router';
 
-
-
 /**
- * What a cached route's revalidation against D1 established.
- *
- * Three answers rather than two. `unknown` — the read could not be performed —
- * has to stay distinct from `disproved`, because `disproved` is what authorises an
- * eviction: conflating them let a database outage spend deletes from the daily
- * allowance on every request until D1 recovered.
- */
-export type RevalidationVerdict =
-  | { kind: 'confirmed'; backend: RoutableBackend }
-  | { kind: 'disproved' }
-  | { kind: 'unknown' };
+What a cached route's revalidation against D1 established.
+
+Three answers rather than two. `unknown` — the read could not be performed —
+has to stay distinct from `disproved`, because `disproved` is what authorises an
+eviction: conflating them let a database outage spend deletes from the daily
+allowance on every request until D1 recovered.
+*/
+export type RevalidationVerdict = { kind: 'confirmed'; backend: RoutableBackend } | { kind: 'disproved' } | { kind: 'unknown' };
 
 /**
 A cached entry this request consulted, plus why it is being distrusted.
@@ -40,23 +35,23 @@ export interface StaleRoute {
 }
 
 /**
- * What to do with the route cache once the answer is known.
- *
- * `replace` and `evict` are the only two writes this plane performs, and both are
- * budgeted: the free plan allots 1,000 writes and 1,000 deletes per day against
- * 100,000 reads, so an operation spent on an unchanged value is an operation
- * stolen from a real change. `none` must be the common answer, and every branch
- * below decides it here rather than at the write site — the comparison is the
- * policy, and a policy with two implementations has none.
- */
+What to do with the route cache once the answer is known.
+
+`replace` and `evict` are the only two writes this plane performs, and both are
+budgeted: the free plan allots 1,000 writes and 1,000 deletes per day against
+100,000 reads, so an operation spent on an unchanged value is an operation
+stolen from a real change. `none` must be the common answer, and every branch
+below decides it here rather than at the write site — the comparison is the
+policy, and a policy with two implementations has none.
+*/
 export type CacheAction = 'none' | 'replace' | 'evict';
 
 /**
- * The decision, in the order the caller acts on it.
- *
- * `forward` is the only one that reaches a backend. Everything else is a status
- * the router owes the client on the backend's behalf.
- */
+The decision, in the order the caller acts on it.
+
+`forward` is the only one that reaches a backend. Everything else is a status
+the router owes the client on the backend's behalf.
+*/
 export type OwnerRouteDecision =
   | { kind: 'forward'; backend: RoutableBackend; cache: CacheAction }
   | { kind: 'not-found'; cache: CacheAction }
@@ -65,12 +60,12 @@ export type OwnerRouteDecision =
 
 export interface OwnerRouteInput {
   /**
-   * The cached entry this request consulted and found untrustworthy, if any.
-   *
-   * `proven` is the difference between a fact and a hint: D1 disagreeing with
-   * the entry settles it, an origin that merely 404'd does not. A non-`proven`
-   * entry is only written when the re-resolution actually disagrees with it.
-   */
+  The cached entry this request consulted and found untrustworthy, if any.
+  
+  `proven` is the difference between a fact and a hint: D1 disagreeing with
+  the entry settles it, an origin that merely 404'd does not. A non-`proven`
+  entry is only written when the re-resolution actually disagrees with it.
+  */
   stale: StaleRoute | null;
   /**
   The revalidation result. `null` when there was no cached entry to revalidate.
@@ -85,18 +80,18 @@ export interface OwnerRouteInput {
   */
   explicit: string | null;
   /**
-   * The probe fan-out's result, or `null` when no probe ran.
-   *
-   * `null` covers the two single-backend paths, where `resolveBackend`
-   * short-circuits without probing — which is also why those never cache.
-   */
+  The probe fan-out's result, or `null` when no probe ran.
+  
+  `null` covers the two single-backend paths, where `resolveBackend`
+  short-circuits without probing — which is also why those never cache.
+  */
   probe: AutoResolution | null;
 }
 
 /**
- * Pick the backend, and pick the cache write — together, because they are one
- * question.
- */
+Pick the backend, and pick the cache write — together, because they are one
+question.
+*/
 export function decideOwnerRoute(input: OwnerRouteInput): OwnerRouteDecision {
   const { stale, verdict, candidates, explicit, probe } = input;
 
@@ -164,13 +159,13 @@ export function decideOwnerRoute(input: OwnerRouteInput): OwnerRouteDecision {
 }
 
 /**
- * Whether a stale entry may be evicted, given what replaced it.
- *
- * The comparison is the write-budget decision in its purest form: if the
- * re-resolution names the backend already cached, the entry holds the right
- * answer and every write is pure churn. That is what a client 404ing on every
- * inner path used to pay, forever, while every response stayed correct.
- */
+Whether a stale entry may be evicted, given what replaced it.
+
+The comparison is the write-budget decision in its purest form: if the
+re-resolution names the backend already cached, the entry holds the right
+answer and every write is pure churn. That is what a client 404ing on every
+inner path used to pay, forever, while every response stayed correct.
+*/
 function evictionFor(stale: StaleRoute | null, replacement: RoutableBackend | null): CacheAction {
   if (!stale) return 'none';
   return replacement && sameRoute(stale.route, replacement) ? 'none' : 'evict';
@@ -182,12 +177,12 @@ function sameRoute(a: CachedRoute, b: RoutableBackend): boolean {
 }
 
 /**
- * Local copy of `resolveBackend`'s matching rule, narrowed to `RoutableBackend`.
- *
- * `BackendProxyService`'s matching rule, with its input type narrowed to the same
- * three fields. The rule is three lines and is what the `explicit`-selector and
- * lone-backend branches both hinge on.
- */
+Local copy of `resolveBackend`'s matching rule, narrowed to `RoutableBackend`.
+
+`BackendProxyService`'s matching rule, with its input type narrowed to the same
+three fields. The rule is three lines and is what the `explicit`-selector and
+lone-backend branches both hinge on.
+*/
 function resolveBySlug(
   backends: RoutableBackend[],
   explicitSlug?: string | null,
@@ -204,5 +199,4 @@ function resolveBySlug(
   return backends.length === 1 ? { kind: 'single', backend: backends[0] } : { kind: 'ambiguous', backends };
 }
 
-
-export {type RoutableBackend} from '@durable-dav-router/backend-services/router';
+export { type RoutableBackend } from '@durable-dav-router/backend-services/router';

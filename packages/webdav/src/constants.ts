@@ -49,29 +49,29 @@ function parseAllowedOrigins(raw = ''): ReadonlySet<string> {
 }
 
 /**
- * Resolve the `Access-Control-Allow-Origin` value for a request.
- *
- * Returns `null` when the origin is not allow-listed, which the caller must
- * treat as "send no CORS headers at all" — omitting the header is what makes
- * the browser refuse the response, which is the intended outcome.
- *
- * `allowListRaw` is `undefined` when no allow-list was configured at all, and
- * `null` when one was configured and the request origin is absent. The
- * distinction matters: the first is "same-origin only", the second has no
- * origin to grant.
- *
- * Same-origin-only is a decision, not a default awaiting a wider one. Previously
- * any `Origin` was reflected verbatim, and `Access-Control-Allow-Credentials:
- * false` blocks cross-origin *reads* of a credentialed response while doing
- * nothing about writes — so the preflight still succeeded and a page on any
- * origin could issue `PUT`/`DELETE`/`MKCOL` against a bucket with the `Cookie`
- * header forwarded verbatim. The shipped SPA is served from this origin, so it
- * never needs a cross-origin grant, and WebDAV clients are not browsers. A
- * deployment that genuinely needs a cross-origin Web UI passes an explicit list,
- * or `*`.
- */
+Resolve the `Access-Control-Allow-Origin` value for a request.
+
+Returns `null` when the origin is not allow-listed, which the caller must
+treat as "send no CORS headers at all" — omitting the header is what makes
+the browser refuse the response, which is the intended outcome.
+
+`allowListRaw` is `undefined` when no allow-list was configured at all, and
+`null` when one was configured and the request origin is absent. The
+distinction matters: the first is "same-origin only", the second has no
+origin to grant.
+
+Same-origin-only is a decision, not a default awaiting a wider one. Previously
+any `Origin` was reflected verbatim, and `Access-Control-Allow-Credentials:
+false` blocks cross-origin *reads* of a credentialed response while doing
+nothing about writes — so the preflight still succeeded and a page on any
+origin could issue `PUT`/`DELETE`/`MKCOL` against a bucket with the `Cookie`
+header forwarded verbatim. The shipped SPA is served from this origin, so it
+never needs a cross-origin grant, and WebDAV clients are not browsers. A
+deployment that genuinely needs a cross-origin Web UI passes an explicit list,
+or `*`.
+*/
 function resolveAllowedOrigin(requestOrigin: string | null, allowListRaw?: string | null): string | null {
-  if (!requestOrigin || requestOrigin === 'null' || (allowListRaw === undefined)) return null;
+  if (!requestOrigin || requestOrigin === 'null' || allowListRaw === undefined) return null;
   const allowed = parseAllowedOrigins(allowListRaw ?? '');
   if (!allowed.has('*')) {
     return allowed.has(requestOrigin.toLowerCase()) ? requestOrigin : null;

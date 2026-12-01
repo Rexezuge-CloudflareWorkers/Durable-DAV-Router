@@ -3,20 +3,26 @@ import { RouterBackendDAO } from '@durable-dav-router/backend-data/dao';
 import type { RouterBackendRow } from '@durable-dav-router/backend-data/dao';
 import type { D1Queryable } from '@rexezuge/d1';
 import { BackendService } from '@durable-dav-router/backend-services/router';
-import { buildProxiedHeaders, filterProxiedResponseHeaders, getProxyTimeoutMs, stripSlashes, stripTrailingSlashes } from '@durable-dav-router/backend-services/router';
+import {
+  buildProxiedHeaders,
+  filterProxiedResponseHeaders,
+  getProxyTimeoutMs,
+  stripSlashes,
+  stripTrailingSlashes,
+} from '@durable-dav-router/backend-services/router';
 import { AppConfiguration } from '@durable-dav-router/backend-runtime/config';
 import { Tokens, createRequestScope } from '@durable-dav-router/backend-services/composition';
 
 /**
- * Minimal D1 double for `RouterBackendDAO`.
- *
- * Ownership predicates match **exactly**, on the column the real statement uses
- * (`owner_user_id` for the id-keyed reads, `owner_email` nowhere). The DAOs
- * lowercase the *parameter* rather than the column precisely so the comparison
- * stays exact — a double that lowercased both sides would let a wrong predicate
- * look correct, which is how a `lower(col) = lower(?)` survived a full suite
- * before the query plan caught it. The integration suite asserts the plans.
- */
+Minimal D1 double for `RouterBackendDAO`.
+
+Ownership predicates match **exactly**, on the column the real statement uses
+(`owner_user_id` for the id-keyed reads, `owner_email` nowhere). The DAOs
+lowercase the *parameter* rather than the column precisely so the comparison
+stays exact — a double that lowercased both sides would let a wrong predicate
+look correct, which is how a `lower(col) = lower(?)` survived a full suite
+before the query plan caught it. The integration suite asserts the plans.
+*/
 function fakeDb(): D1Queryable {
   const store = new Map<string, RouterBackendRow>();
   return {
@@ -140,8 +146,24 @@ describe('RouterBackendDAO', () => {
     // here may be decided by an address: `owner_email` is a frozen anchor that
     // is 1:1 with the id, and the id is what ownership means.
     const dao = new RouterBackendDAO(fakeDb());
-    await dao.create({ id: 'a', owner: { userId: 'usr_a', anchorEmail: 'alice@corp.com' }, slug: 'x', baseUrl: 'https://a.example.com', displayName: null, replicaOf: null, now: 1 });
-    await dao.create({ id: 'b', owner: { userId: 'usr_b', anchorEmail: 'bob@corp.com' }, slug: 'x', baseUrl: 'https://b.example.com', displayName: null, replicaOf: null, now: 1 });
+    await dao.create({
+      id: 'a',
+      owner: { userId: 'usr_a', anchorEmail: 'alice@corp.com' },
+      slug: 'x',
+      baseUrl: 'https://a.example.com',
+      displayName: null,
+      replicaOf: null,
+      now: 1,
+    });
+    await dao.create({
+      id: 'b',
+      owner: { userId: 'usr_b', anchorEmail: 'bob@corp.com' },
+      slug: 'x',
+      baseUrl: 'https://b.example.com',
+      displayName: null,
+      replicaOf: null,
+      now: 1,
+    });
     await expect(dao.listByOwnerUserId('usr_a')).resolves.toHaveLength(1);
     await expect(dao.listByOwnerUserId('usr_a')).resolves.toMatchObject([{ id: 'a' }]);
     await expect(dao.getByOwnerSlug('usr_a', 'x')).resolves.toMatchObject({ id: 'a' });
@@ -152,7 +174,10 @@ describe('RouterBackendDAO', () => {
     const dao = new RouterBackendDAO(fakeDb());
     const owner = { userId: 'usr_1', anchorEmail: 'user@example.com' };
     await dao.create({ id: 'live', owner, slug: 'live', baseUrl: 'https://live.example.com', displayName: null, replicaOf: null, now: 1 });
-    for (const [id, slug] of [['r1', 'r-1'], ['r2', 'r-2']]) {
+    for (const [id, slug] of [
+      ['r1', 'r-1'],
+      ['r2', 'r-2'],
+    ]) {
       await dao.create({ id, owner, slug, baseUrl: `https://${slug}.example.com`, displayName: null, replicaOf: 'live', now: 1 });
     }
     // The DAO lowercases the parameter, never the column.
@@ -200,8 +225,16 @@ describe('BackendService extended', () => {
 
   it('does not leak another account’s backends across a shared sign-in address', async () => {
     const svc = new BackendService({ DB: fakeDb() });
-    await svc.createBackend({ owner: { id: 'usr_a', email: 'shared@e.com', anchorEmail: 'alice@e.com', username: null }, slug: 'a', baseUrl: 'https://a.example.com' });
-    await svc.createBackend({ owner: { id: 'usr_b', email: 'shared@e.com', anchorEmail: 'bob@e.com', username: null }, slug: 'b', baseUrl: 'https://b.example.com' });
+    await svc.createBackend({
+      owner: { id: 'usr_a', email: 'shared@e.com', anchorEmail: 'alice@e.com', username: null },
+      slug: 'a',
+      baseUrl: 'https://a.example.com',
+    });
+    await svc.createBackend({
+      owner: { id: 'usr_b', email: 'shared@e.com', anchorEmail: 'bob@e.com', username: null },
+      slug: 'b',
+      baseUrl: 'https://b.example.com',
+    });
     // Same `email`, different accounts. Ownership is decided by id.
     const asAlice = { id: 'usr_a', email: 'shared@e.com', anchorEmail: 'alice@e.com', username: null };
     await expect(svc.listBackends(asAlice)).resolves.toMatchObject([{ slug: 'a' }]);
@@ -235,7 +268,7 @@ describe('proxy header helpers', () => {
     expect(out.get('X-Custom')).toBeNull();
   });
 
-  it('forwards Cookie/User-Agent/Translate/Brief and strips X-Backend', () => {
+  it('forwards User-Agent/Translate/Brief, strips X-Backend and drops Access credentials unless asked', () => {
     const req = new Request('https://router.example.com/a/b', {
       method: 'PROPFIND',
       headers: {
@@ -248,7 +281,9 @@ describe('proxy header helpers', () => {
       },
     });
     const out = buildProxiedHeaders(req, 'https://router.example.com', 'https://backend.example.com');
-    expect(out.get('Cookie')).toBe('CF_Authorization=abc');
+    expect(out.get('Cookie')).toBeNull();
+    const browser = buildProxiedHeaders(req, 'https://router.example.com', 'https://backend.example.com', { accessCredentials: true });
+    expect(browser.get('Cookie')).toBe('CF_Authorization=abc');
     expect(out.get('User-Agent')).toBe('Cyberduck/9.0');
     expect(out.get('Translate')).toBe('f');
     expect(out.get('Brief')).toBe('T');

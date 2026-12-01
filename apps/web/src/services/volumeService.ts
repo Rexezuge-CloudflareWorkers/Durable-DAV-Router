@@ -1,15 +1,14 @@
 import type { AggregatedVolume, BackendHealth, DavHrefPrefixMode, VolumeDetail } from '../types';
-import { apiDelete, apiGet, apiPatch } from '../lib/api';
-import { withBackendParam, withBackendSelector } from '../lib/backendSelector';
+import { routerApi } from './apiClient';
 
 /**
- * The backend's volume JSON, verbatim.
- *
- * The router proxies `/user/volumes*` without reshaping it, so every field is
- * the backend's own. `hrefPrefixMode` is optional because a backend predating
- * the setting omits it — coercing here rather than at each read keeps the
- * "unknown means the conforming default" rule in one place.
- */
+The backend's volume JSON, verbatim.
+
+The router proxies `/user/volumes*` without reshaping it, so every field is
+the backend's own. `hrefPrefixMode` is optional because a backend predating
+the setting omits it — coercing here rather than at each read keeps the
+"unknown means the conforming default" rule in one place.
+*/
 type VolumeJson = {
   owner: string;
   name: string;
@@ -32,16 +31,13 @@ function toVolumeDetail(data: VolumeJson): VolumeDetail {
 }
 
 export async function listMyVolumes(backend?: string | null): Promise<{ volumes: AggregatedVolume[]; backends: BackendHealth[] }> {
-  const data = await apiGet<{ volumes?: AggregatedVolume[]; backends?: BackendHealth[] }>('/user/volumes', withBackendParam({}, backend));
-  return { volumes: data.volumes ?? [], backends: data.backends ?? [] };
+  const data = await routerApi.listVolumes({ query: backend ? { backend } : {} });
+  return { volumes: data.volumes, backends: data.backends };
 }
 
 export async function loadVolume(owner: string, volume: string, backend?: string | null): Promise<VolumeDetail> {
-  const data = await apiGet<VolumeJson>(
-    `/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}`,
-    withBackendParam({}, backend),
-  );
-  return toVolumeDetail(data);
+  const data = await routerApi.getVolume({ params: { owner, volume }, query: backend ? { backend } : {} });
+  return toVolumeDetail(data as VolumeJson);
 }
 
 export async function updateVolume(
@@ -50,11 +46,23 @@ export async function updateVolume(
   patch: { description?: string | null; isPrivate?: boolean; hrefPrefixMode?: DavHrefPrefixMode },
   backend?: string | null,
 ): Promise<VolumeDetail> {
-  const url = withBackendSelector(`/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}`, backend);
-  return toVolumeDetail(await apiPatch<VolumeJson>(url, patch));
+  return toVolumeDetail(
+    (await routerApi.updateVolume({ params: { owner, volume }, query: backend ? { backend } : {}, body: patch })) as VolumeJson,
+  );
 }
 
 export async function deleteVolume(owner: string, volume: string, backend?: string | null): Promise<{ ok: boolean }> {
-  const url = withBackendSelector(`/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}`, backend);
-  return apiDelete<{ ok: boolean }>(url);
+  return routerApi.deleteVolume({ params: { owner, volume }, query: backend ? { backend } : {} });
+}
+
+/**
+Create a bucket on a backend. The backend's own answer is relayed, so its fields (`owner`, `name`, ...) are the
+backend's; the caller reads the ones it needs.
+*/
+export async function createVolume(
+  backend: string,
+  input: { owner: string; name: string; isPrivate: boolean },
+): Promise<{ owner: string; name: string }> {
+  const created = await routerApi.createVolume({ query: { backend }, body: input });
+  return { owner: created.owner, name: created.name };
 }

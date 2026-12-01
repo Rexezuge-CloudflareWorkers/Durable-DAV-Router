@@ -2,25 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { parseMultistatus, joinDavPath, parentDavPath } from '../apps/web/src/lib/davXml';
 
 /**
- * Fixtures mirror what a Durable-DAV backend emits for
- * `PROPFIND /user/volumes/:owner/:volume/files[/inner]` with `Depth: 1`.
- *
- * Hrefs carry the volume base. RFC 4918 §8.3 requires every `DAV:href` to be a
- * URI reference that resolves against the *request* URL, and the request URL is
- * the backend's browser plane, so a root listing produces
- * `/test/bucket/`, `/test/bucket/photos/`, `/test/bucket/notes.txt`. The router
- * forwards that body verbatim (`RouterDavProxyRoutes` returns `upstream.body`
- * untouched), so the browser parser sees exactly this shape.
- *
- * These fixtures used to be *unprefixed* (`/`, `/photos/`), on the stated
- * assumption that "the backend renders hrefs relative to the volume root …
- * with an empty base". That was true before the backend gained §8.3 support and
- * became false afterwards — so the suite pinned the bug rather than the
- * contract: with prefixed hrefs the parser never recognised the self-response,
- * the volume root appeared as a row inside the volume root, and every path came
- * back carrying the base twice, which 404'd on the next request. Namespace
- * prefixes and self-closing tags vary between renderers, so both forms appear.
- */
+Fixtures mirror what a Durable-DAV backend emits for
+`PROPFIND /user/volumes/:owner/:volume/files[/inner]` with `Depth: 1`.
+
+Hrefs carry the volume base. RFC 4918 §8.3 requires every `DAV:href` to be a
+URI reference that resolves against the *request* URL, and the request URL is
+the backend's browser plane, so a root listing produces
+`/test/bucket/`, `/test/bucket/photos/`, `/test/bucket/notes.txt`. The router
+forwards that body verbatim (`RouterDavProxyRoutes` returns `upstream.body`
+untouched), so the browser parser sees exactly this shape.
+
+These fixtures used to be *unprefixed* (`/`, `/photos/`), on the stated
+assumption that "the backend renders hrefs relative to the volume root …
+with an empty base". That was true before the backend gained §8.3 support and
+became false afterwards — so the suite pinned the bug rather than the
+contract: with prefixed hrefs the parser never recognised the self-response,
+the volume root appeared as a row inside the volume root, and every path came
+back carrying the base twice, which 404'd on the next request. Namespace
+prefixes and self-closing tags vary between renderers, so both forms appear.
+*/
 
 const BASE = '/test/bucket';
 const PREFIX = `${BASE}/`;
@@ -170,12 +170,12 @@ describe('web dav path helpers', () => {
 });
 
 /**
- * The `path` a listing yields is fed straight back into the next request URL, so
- * these cases pair "parse a real body" with "use the parsed `path`". A
- * parser/server disagreement is invisible when either half is checked alone —
- * that is exactly how the unprefixed-fixture bug above shipped green while the
- * bucket browser could not open a single file.
- */
+The `path` a listing yields is fed straight back into the next request URL, so
+these cases pair "parse a real body" with "use the parsed `path`". A
+parser/server disagreement is invisible when either half is checked alone —
+that is exactly how the unprefixed-fixture bug above shipped green while the
+bucket browser could not open a single file.
+*/
 describe('web PROPFIND parser against a root-anchored backend', () => {
   const ROOT_XML = `<?xml version="1.0" encoding="utf-8"?>
 <multistatus xmlns="DAV:">

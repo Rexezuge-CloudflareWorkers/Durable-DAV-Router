@@ -4,13 +4,10 @@ import type { VolumeDetail } from '../../types';
 import { toLocalizedErrorMessage } from '../../lib/backendErrors';
 import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { loadVolume, updateVolume, deleteVolume } from '../../services/volumeService';
-import { Button } from '../ui/Button';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
-import { Label, Textarea } from '../ui/Input';
 import { VolumeCredentialsCard } from './VolumeCredentialsCard';
 import { HrefPrefixModeCard } from './HrefPrefixModeCard';
 import { VolumeReplicationCard } from './VolumeReplicationCard';
-import { RefreshButton, TypeToConfirmModal } from '@rexezuge/web';
+import { RefreshButton, TypeToConfirmModal, Button, Card, CardHeader, CardTitle, Label, Textarea } from '@rexezuge/web';
 
 export function VolumeSettingsTab({
   owner,
@@ -36,27 +33,30 @@ export function VolumeSettingsTab({
   const [savingVisibility, setSavingVisibility] = useState(false);
 
   /**
-   * The parent's breadcrumb is kept in step with what this tab loads.
-   *
-   * `onUpdated` is called from inside the loader rather than from a second effect:
-   * a parent that passes an inline arrow re-renders on every state change, and
-   * when `onUpdated` was an effect dependency that re-fetched the bucket on each
-   * of those. `useAsyncLoad` reads its loader as an effect event, so closing over
-   * `onUpdated` costs no extra request and needs no ref to hold it.
-   */
+  The parent's breadcrumb is kept in step with what this tab loads.
+  
+  `onUpdated` is called from inside the loader rather than from a second effect:
+  a parent that passes an inline arrow re-renders on every state change, and
+  when `onUpdated` was an effect dependency that re-fetched the bucket on each
+  of those. `useAsyncLoad` reads its loader as an effect event, so closing over
+  `onUpdated` costs no extra request and needs no ref to hold it.
+  */
   const {
     data: detail,
     loading,
     patch: patchDetail,
     reload,
-  } = useAsyncLoad(async () => {
-    const loaded = await loadVolume(owner, volume, backend);
-    onUpdated(loaded);
-    return loaded;
-  }, {
-    reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
-    onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadVolumes', 'Failed To Load Volumes.')),
-  });
+  } = useAsyncLoad(
+    async () => {
+      const loaded = await loadVolume(owner, volume, backend);
+      onUpdated(loaded);
+      return loaded;
+    },
+    {
+      reloadKey: `${owner}\u{0}${volume}\u{0}${backend ?? ''}`,
+      onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadVolumes', 'Failed To Load Volumes.')),
+    },
+  );
 
   const dirty = detail !== undefined && description.trim() !== (detail.description ?? '');
 
@@ -153,14 +153,7 @@ export function VolumeSettingsTab({
       </Card>
 
       {detail && (
-        <HrefPrefixModeCard
-          owner={owner}
-          volume={volume}
-          detail={detail}
-          showNotice={showNotice}
-          onUpdated={onUpdated}
-          backend={backend}
-        />
+        <HrefPrefixModeCard owner={owner} volume={volume} detail={detail} showNotice={showNotice} onUpdated={onUpdated} backend={backend} />
       )}
 
       {/*
@@ -172,18 +165,11 @@ export function VolumeSettingsTab({
        does not own this bucket never gets here. Outside the gate the two 404s
        would be indistinguishable and the skew notice would mask a real one.
        */}
-      {detail && (
-        <VolumeReplicationCard
-          owner={owner}
-          volume={volume}
-          showNotice={showNotice}
-          backend={backend}
-        />
-      )}
+      {detail && <VolumeReplicationCard owner={owner} volume={volume} showNotice={showNotice} backend={backend} />}
 
       <VolumeCredentialsCard owner={owner} volume={volume} showNotice={showNotice} backend={backend} />
 
-      <Card variant="danger" className="mt-2">
+      <Card className="mt-2 border-[var(--color-error-text)]/40">
         <CardHeader>
           <CardTitle>{t('volumes.dangerZone', 'Danger Zone')}</CardTitle>
         </CardHeader>

@@ -85,11 +85,35 @@ function rewriteDestinationForBackend(destination: string | null, routerOrigin: 
   }
 }
 
-function buildProxiedHeaders(incoming: Request, routerOrigin: string, backendBaseUrl: string): Headers {
+interface ProxiedHeaderOptions {
+  /**
+  Forward the caller's Cloudflare Access credentials (`Cookie`, `Cf-Access-*`) and a non-Basic `Authorization`.
+  Off by default, which is the WebDAV protocol plane's rule: it authenticates with per-bucket Basic only, and the
+  backend it reaches is chosen by a path segment any visitor can name, so an Access token forwarded there would be
+  handed to whichever user registered that backend. Only the Access-authenticated browser plane
+  (`/user/volumes/:owner/:volume/*`), whose backend is picked from the caller's *own* registry, turns it on.
+  */
+  accessCredentials?: boolean;
+}
+
+/**
+Credentials that are Cloudflare Access's, never a bucket's: the session cookie and every `Cf-Access-*` header
+(the JWT, a service token's id and secret).
+*/
+function isAccessCredentialHeader(lower: string): boolean {
+  return lower === 'cookie' || lower.startsWith('cf-access-');
+}
+
+function buildProxiedHeaders(incoming: Request, routerOrigin: string, backendBaseUrl: string, options: ProxiedHeaderOptions = {}): Headers {
   const out = new Headers();
   incoming.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
     if (!PASSTHROUGH_REQUEST_HEADERS.has(lower)) return;
+    if (!options.accessCredentials) {
+      if (isAccessCredentialHeader(lower)) return;
+      // The bucket's own credential is Basic; anything else (a Bearer carrying an Access token) is not the backend's.
+      if (lower === 'authorization' && !/^basic\s/i.test(value)) return;
+    }
     if (lower === 'destination') {
       const rewritten = rewriteDestinationForBackend(value, routerOrigin, backendBaseUrl);
       if (rewritten) out.set('Destination', rewritten);
@@ -109,13 +133,13 @@ function filterProxiedResponseHeaders(incoming: Headers): Headers {
 }
 
 /**
- * The three fields routing needs from a backend.
- *
- * Not `RouterBackendRow`. Routing reads nothing else, and typing these helpers as
- * the full row meant every caller that only had the shape it actually needed had
- * to assert it was the whole thing — which is a promise the type system then
- * cannot check and no reader can believe.
- */
+The three fields routing needs from a backend.
+
+Not `RouterBackendRow`. Routing reads nothing else, and typing these helpers as
+the full row meant every caller that only had the shape it actually needed had
+to assert it was the whole thing — which is a promise the type system then
+cannot check and no reader can believe.
+*/
 interface RoutableBackend {
   /**
   Absent only on a row written before identities existed; the slug stands in.
@@ -126,9 +150,7 @@ interface RoutableBackend {
 }
 
 type BackendResolution =
-  | { kind: 'single'; backend: RoutableBackend }
-  | { kind: 'not-found' }
-  | { kind: 'ambiguous'; backends: RoutableBackend[] };
+  { kind: 'single'; backend: RoutableBackend } | { kind: 'not-found' } | { kind: 'ambiguous'; backends: RoutableBackend[] };
 
 function resolveBackend(backends: RoutableBackend[], explicitSlug?: string | null): BackendResolution {
   // Trim before testing for presence: a whitespace-only selector is an absent
@@ -147,7 +169,10 @@ async function fetchWithTimeout(input: RequestInfo, init: RequestInit, timeoutMs
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    // `redirect: 'manual'` is forced after the spread, not defaulted: a backend is a user-registered origin, so a
+    // 3xx must never be followed to another host (with the caller's credentials attached) by whichever call site
+    // forgot to ask. The redirect is relayed to the client as-is, which decides for itself.
+    return await fetch(input, { ...init, redirect: 'manual', signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -177,13 +202,13 @@ function joinBackendUrlWithoutSelector(baseUrl: string, pathname: string, search
 }
 
 /**
- * Methods that never carry a request body.
- *
- * One definition for both proxy planes. `OPTIONS` belongs here because it is a
- * `SUPPORT_METHODS` member and a capability probe — the JSON management forwarder
- * in `apps/api` carried a two-element copy of this set that omitted it, and two
- * implementations of one question is how the copies drift.
- */
+Methods that never carry a request body.
+
+One definition for both proxy planes. `OPTIONS` belongs here because it is a
+`SUPPORT_METHODS` member and a capability probe — the JSON management forwarder
+in `apps/api` carried a two-element copy of this set that omitted it, and two
+implementations of one question is how the copies drift.
+*/
 const BODYLESS_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function bodylessMethods(): ReadonlySet<string> {
@@ -243,7 +268,6 @@ export {
   resolveBackend,
   fetchWithTimeout,
   getProxyTimeoutMs,
-  
   stripSlashes,
   safeUrl,
 };

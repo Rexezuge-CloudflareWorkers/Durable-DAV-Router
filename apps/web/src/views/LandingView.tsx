@@ -1,12 +1,10 @@
 import { FolderArchive, Lock, Sparkles, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
 import { ZERO_TRUST_AUTHENTICATION_PATH } from '../lib/constants';
-import { AppPage } from '@rexezuge/web';
+import { AppPage, Button, Card } from '@rexezuge/web';
 
 function signIn() {
-  globalThis.location.assign(ZERO_TRUST_AUTHENTICATION_PATH);
+  location.assign(ZERO_TRUST_AUTHENTICATION_PATH);
 }
 
 export function LandingView() {
@@ -58,7 +56,9 @@ export function LandingView() {
 function Feature({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
   return (
     <Card className="text-left">
-      <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-surface-3)] text-[var(--color-accent)]">{icon}</span>
+      <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-surface-3)] text-[var(--color-accent)]">
+        {icon}
+      </span>
       <h2 className="mb-1 text-base font-semibold text-[var(--color-text-primary)]">{title}</h2>
       <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">{description}</p>
     </Card>

@@ -10,17 +10,17 @@ import {
   volumeBase,
 } from '../apps/web/src/services/davClient';
 import { parseMultistatus } from '../apps/web/src/lib/davXml';
-import { BackendError } from '../apps/web/src/lib/api';
+import { NotFoundError } from '@rexezuge/errors';
 
 /**
- * `davClient` is the only place the SPA turns a parsed `entry.path` back into a
- * request URL, so it is where a parser/server disagreement becomes a user-visible
- * failure. It also builds every URL from `?path=`, which is user-supplied.
- *
- * These cases pin both halves of that contract:
- * - a parsed path round-trips into a URL that stays inside the volume, and
- * - a path that tries to leave the volume never produces a request at all.
- */
+`davClient` is the only place the SPA turns a parsed `entry.path` back into a
+request URL, so it is where a parser/server disagreement becomes a user-visible
+failure. It also builds every URL from `?path=`, which is user-supplied.
+
+These cases pin both halves of that contract:
+- a parsed path round-trips into a URL that stays inside the volume, and
+- a path that tries to leave the volume never produces a request at all.
+*/
 
 const OWNER = 'test';
 const VOLUME = 'bucket';
@@ -36,21 +36,23 @@ interface Call {
 }
 
 /**
- * Run `body` with `fetch` stubbed, returning the result and every request the
- * client made. `vi.stubGlobal`/`vi.unstubAllGlobals` is used rather than a
- * hand-rolled save/restore so an exception mid-test cannot leak the stub into
- * the next one.
- */
-async function withFetch<T>(body: string, run: () => Promise<T>, status = 207, headers: Record<string, string> = {}): Promise<{ result: T; calls: Call[] }> {
+Run `body` with `fetch` stubbed, returning the result and every request the
+client made. `vi.stubGlobal`/`vi.unstubAllGlobals` is used rather than a
+hand-rolled save/restore so an exception mid-test cannot leak the stub into
+the next one.
+*/
+async function withFetch<T>(
+  body: string,
+  run: () => Promise<T>,
+  status = 207,
+  headers: Record<string, string> = {},
+): Promise<{ result: T; calls: Call[] }> {
   const calls: Call[] = [];
-  vi.stubGlobal(
-    'fetch',
-    async (url: unknown, init?: RequestInit) => {
-      calls.push({ url: String(url), init: init ?? {} });
-      // 204/205/304 are null-body statuses; the Response constructor rejects a body.
-      return new Response(status === 204 ? null : body, { status, headers });
-    },
-  );
+  vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    // 204/205/304 are null-body statuses; the Response constructor rejects a body.
+    return new Response(status === 204 ? null : body, { status, headers });
+  });
   try {
     return { result: await run(), calls };
   } finally {
@@ -156,23 +158,27 @@ describe('listDirectory', () => {
   });
 
   it('carries the ?backend= selector on a read', async () => {
-    const call = await capture(prefixedBody(''), () => listDirectory(OWNER, VOLUME, '', 'office'));
+    const call = await capture(prefixedBody(''), () => listDirectory(OWNER, VOLUME, '', { backend: 'office' }));
     expect(call.url).toBe(`${FILES}/?backend=office`);
   });
 
   /**
-   * `listDirectory` now returns a `DavListing` rather than a bare array, so
-   * these read `.entries`.
-   */
+  `listDirectory` now returns a `DavListing` rather than a bare array, so
+  these read `.entries`.
+  */
   it('appends paging parameters without a selector', async () => {
-    const call = await capture(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 2, limit: 50 }));
+    const call = await capture(prefixedBody('photos'), () =>
+      listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 2, limit: 50 } }),
+    );
     expect(call.url).toBe(`${FILES}/photos?page=2&limit=50`);
   });
 
   it('joins paging parameters onto an existing ?backend= selector with &', async () => {
     // Two `?` would silently drop the paging parameters, and the symptom would
     // be a pager that never advances past page 1.
-    const call = await capture(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', 'office', { page: 3, limit: 100 }));
+    const call = await capture(prefixedBody('photos'), () =>
+      listDirectory(OWNER, VOLUME, 'photos', { backend: 'office', page: { page: 3, limit: 100 } }),
+    );
     expect(call.url).toBe(`${FILES}/photos?backend=office&page=3&limit=100`);
   });
 
@@ -184,21 +190,28 @@ describe('listDirectory', () => {
   });
 
   it('reports the paging metadata the backend returned', async () => {
-    const { result } = await withFetch(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 2, limit: 50 }), 207, {
-      'X-Dav-Page-Count': '12431',
-      'X-Dav-Page': '2',
-      'X-Dav-Page-Limit': '50',
-    });
+    const { result } = await withFetch(
+      prefixedBody('photos'),
+      () => listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 2, limit: 50 } }),
+      207,
+      {
+        'X-Dav-Page-Count': '12431',
+        'X-Dav-Page': '2',
+        'X-Dav-Page-Limit': '50',
+      },
+    );
     expect(result).toMatchObject({ total: 12_431, page: 2, limit: 50, paged: true });
   });
 
   /**
-   * Version skew: a backend that does not implement paging omits the headers.
-   * The client must then read the body as a *complete* listing rather than
-   * silently assuming it is page 1 of many.
-   */
+  Version skew: a backend that does not implement paging omits the headers.
+  The client must then read the body as a *complete* listing rather than
+  silently assuming it is page 1 of many.
+  */
   it('reports an unpaged listing when the backend omits the paging headers', async () => {
-    const { result } = await withFetch(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 2, limit: 50 }));
+    const { result } = await withFetch(prefixedBody('photos'), () =>
+      listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 2, limit: 50 } }),
+    );
     expect(result.paged).toBe(false);
     expect(result.total).toBeNull();
     expect(result.entries).toMatchObject([{ name: 'notes.txt', path: 'photos/notes.txt' }]);
@@ -207,18 +220,23 @@ describe('listDirectory', () => {
   it('adopts the page the backend says it served, over the page requested', async () => {
     // The backend clamps an out-of-range page; the URL should follow the served
     // page so the address bar agrees with the rows on screen.
-    const { result } = await withFetch(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 99, limit: 50 }), 207, {
-      'X-Dav-Page-Count': '12',
-      'X-Dav-Page': '1',
-      'X-Dav-Page-Limit': '50',
-    });
+    const { result } = await withFetch(
+      prefixedBody('photos'),
+      () => listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 99, limit: 50 } }),
+      207,
+      {
+        'X-Dav-Page-Count': '12',
+        'X-Dav-Page': '1',
+        'X-Dav-Page-Limit': '50',
+      },
+    );
     expect(result.page).toBe(1);
   });
 
-  it('surfaces a non-207 as a BackendError carrying the type', async () => {
+  it('surfaces a non-207 as a ServiceError carrying the type', async () => {
     const body = JSON.stringify({ Exception: { Type: 'NotFound', Message: 'Volume not found' } });
     await expect(withFetch(body, () => listDirectory(OWNER, VOLUME, 'nope'), 404)).rejects.toMatchObject({
-      errorType: 'NotFound',
+      type: 'NotFound',
       status: 404,
     });
   });
@@ -298,11 +316,11 @@ describe('volumeBase', () => {
   });
 });
 
-describe('BackendError is what callers catch', () => {
+describe('a failure is what callers catch', () => {
   it('keeps the status and type on the instance', () => {
-    const error = new BackendError('nope', 'NotFound', 404);
+    const error = new NotFoundError('nope');
     expect(error).toBeInstanceOf(Error);
     expect(error.status).toBe(404);
-    expect(error.errorType).toBe('NotFound');
+    expect(error.type).toBe('NotFound');
   });
 });

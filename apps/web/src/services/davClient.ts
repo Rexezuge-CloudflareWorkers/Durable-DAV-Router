@@ -1,26 +1,27 @@
 import type { DavEntry } from '../types';
-import { BackendError, readDav } from '../lib/api';
+import { serviceErrorFromResponse } from '@rexezuge/web';
+import { readDav } from '../lib/api';
 import { appendQuery, withBackendSelector } from '../lib/backendSelector';
 import { parseMultistatus, stripSlashes } from '../lib/davXml';
 
 /**
- * Public volume base, as it appears in `DAV:href` values (RFC 4918 §8.3).
- *
- * The upstream backend is a Durable-DAV deployment whose hrefs carry
- * `/<owner>/<volume>`; `parseMultistatus` needs that prefix to recover
- * volume-relative paths.
- */
+Public volume base, as it appears in `DAV:href` values (RFC 4918 §8.3).
+
+The upstream backend is a Durable-DAV deployment whose hrefs carry
+`/<owner>/<volume>`; `parseMultistatus` needs that prefix to recover
+volume-relative paths.
+*/
 function davBase(owner: string, volume: string): string {
   return `/${owner}/${volume}`;
 }
 
 /**
- * Router browser plane: same path shape as the backend
- * (`/user/volumes/:owner/:volume/files`), authed via the Access session.
- *
- * `entryUrl` built this string a second time inline; two copies of a request path
- * is how a rename breaks downloads and not listings.
- */
+Router browser plane: same path shape as the backend
+(`/user/volumes/:owner/:volume/files`), authed via the Access session.
+
+`entryUrl` built this string a second time inline; two copies of a request path
+is how a rename breaks downloads and not listings.
+*/
 function volumeBasePath(owner: string, volume: string): string {
   return `/user/volumes/${encodeURIComponent(owner)}/${encodeURIComponent(volume)}/files`;
 }
@@ -33,14 +34,14 @@ function volumeBase(owner: string, volume: string, backend?: string | null): str
 }
 
 /**
- * Origin to resolve relative request URLs against.
- *
- * `entryUrl` returns a root-relative path, so `moveEntry`/`copyEntry` have to
- * absolutise it for the `Destination` header. `globalThis.location` exists in a
- * browser but not in a worker or a test runner, and reading `.origin` off
- * `undefined` throws before the request is ever made — so the two must resolve it
- * the same guarded way.
- */
+Origin to resolve relative request URLs against.
+
+`entryUrl` returns a root-relative path, so `moveEntry`/`copyEntry` have to
+absolutise it for the `Destination` header. `globalThis.location` exists in a
+browser but not in a worker or a test runner, and reading `.origin` off
+`undefined` throws before the request is ever made — so the two must resolve it
+the same guarded way.
+*/
 function requestOrigin(): string {
   return globalThis.location?.origin ?? 'https://localhost';
 }
@@ -74,32 +75,19 @@ function entryUrl(owner: string, volume: string, innerPath: string, backend?: st
 async function davFetch(url: string, init: RequestInit): Promise<Response> {
   const response = await fetch(url, init);
   if (response.status === 207) return response;
-  if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    let type: string | null = null;
-    let message = text || `HTTP ${response.status}`;
-    try {
-      const data = JSON.parse(text) as { Exception?: { Type?: string; Message?: string } };
-      if (typeof data?.Exception?.Type === 'string') type = data.Exception.Type;
-      if (typeof data?.Exception?.Message === 'string' && data.Exception.Message) message = data.Exception.Message;
-    } catch {
-      // Plain-text WebDAV errors surface as-is (truncated).
-      message = message.length > 500 ? `${message.slice(0, 500)}…` : message;
-    }
-    throw new BackendError(message, type, response.status);
-  }
+  if (!response.ok) throw await serviceErrorFromResponse(response);
   return response;
 }
 
 /**
- * One page of a directory listing.
- *
- * `paged` is `false` when the backend did not answer with `X-Dav-Page-Count`,
- * which means it does not implement paging — an older Durable-DAV behind this
- * router. The caller then treats the returned entries as the complete listing.
- * Note the router forwards those headers itself (`BackendProxyService`), so their
- * absence means the *backend* lacks paging, not that the proxy stripped them.
- */
+One page of a directory listing.
+
+`paged` is `false` when the backend did not answer with `X-Dav-Page-Count`,
+which means it does not implement paging — an older Durable-DAV behind this
+router. The caller then treats the returned entries as the complete listing.
+Note the router forwards those headers itself (`BackendProxyService`), so their
+absence means the *backend* lacks paging, not that the proxy stripped them.
+*/
 export interface DavListing {
   entries: DavEntry[];
   page: number;
@@ -118,18 +106,25 @@ function readPagingHeader(response: Response, name: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+export interface ListDirectoryOptions {
+  backend?: string | null;
+  page?: { page: number; limit: number };
+}
+
 export async function listDirectory(
   owner: string,
   volume: string,
   innerPath: string,
-  backend?: string | null,
-  page?: { page: number; limit: number },
+  options: ListDirectoryOptions = {},
 ): Promise<DavListing> {
+  const { backend, page } = options;
   const base = entryUrl(owner, volume, innerPath, backend);
   // `entryUrl` has already appended `?backend=` when a selector is present, so
   // the paging parameters have to join with `&` rather than `?`.
   const url =
-    page === undefined ? base : appendQuery(base, `page=${encodeURIComponent(String(page.page))}&limit=${encodeURIComponent(String(page.limit))}`);
+    page === undefined
+      ? base
+      : appendQuery(base, `page=${encodeURIComponent(String(page.page))}&limit=${encodeURIComponent(String(page.limit))}`);
   const body = `<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><allprop/></propfind>`;
   const response = await davFetch(url, {
     method: 'PROPFIND',

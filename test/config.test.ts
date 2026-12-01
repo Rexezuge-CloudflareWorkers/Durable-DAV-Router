@@ -262,20 +262,20 @@ describe('AppConfiguration facade', () => {
 });
 
 /**
- * The environment declarations are a contract, so it is asserted rather than
- * maintained.
- *
- * `ServiceEnv` claimed "every variable `AppConfiguration` reads must appear
- * here" and then omitted one — `ALLOW_PRIVATE_BACKEND_HOSTS`, the flag that
- * decides whether users may register private and loopback backend origins.
- * `EnvParser` accepts any string as its `env`, so nothing failed: the setting
- * worked, and the type an operator or a maintainer reads to see what the router
- * understands did not mention it.
- *
- * Extracted statically rather than by calling every getter, because the failure
- * mode is a *new* key: someone adds a reader for `FOO`, nothing complains, and
- * `FOO` is absent from both declarations.
- */
+The environment declarations are a contract, so it is asserted rather than
+maintained.
+
+`ServiceEnv` claimed "every variable `AppConfiguration` reads must appear
+here" and then omitted one — `ALLOW_PRIVATE_BACKEND_HOSTS`, the flag that
+decides whether users may register private and loopback backend origins.
+`EnvParser` accepts any string as its `env`, so nothing failed: the setting
+worked, and the type an operator or a maintainer reads to see what the router
+understands did not mention it.
+
+Extracted statically rather than by calling every getter, because the failure
+mode is a *new* key: someone adds a reader for `FOO`, nothing complains, and
+`FOO` is absent from both declarations.
+*/
 describe('environment declarations', () => {
   const backendRuntimeSrc = path.join(import.meta.dirname, '..', 'packages', 'backend-runtime', 'src');
 

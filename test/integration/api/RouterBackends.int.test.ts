@@ -8,7 +8,7 @@ describe('router backends', () => {
     const createRes = await SELF.fetch(
       new Request('https://router/user/backends', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Origin: 'https://router' },
         body: JSON.stringify({ slug: 'office', baseUrl: 'https://backend.example.com' }),
       }),
     );

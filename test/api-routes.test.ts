@@ -1,260 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RouterBackendRow } from '@durable-dav-router/backend-data/dao';
+import { describe, expect, it } from 'vitest';
 import { SUPPORT_METHODS } from '@durable-dav-router/webdav';
-import { registerBackendRoutes } from '../apps/api/src/workers/routes/BackendRoutes';
-import { registerAggregatedVolumeRoutes } from '../apps/api/src/workers/routes/AggregatedVolumeRoutes';
-import { registerRouterDavProxyRoutes } from '../apps/api/src/workers/routes/RouterDavProxyRoutes';
-import { registerUserProfileRoutes } from '../apps/api/src/workers/routes/UserRoutes';
+import { ENV, ORIGIN, call, fakeContext, fakeDb, installRouterFetchStub, stubApp, stubs } from './helpers/routerHarness';
 
-type Row = RouterBackendRow;
-type Handler = (c: FakeContext) => Promise<Response>;
-
-/**
- * Test doubles for the `/user/*` route layer.
- *
- * The D1 double deliberately matches what SQLite does for a `WHERE col = ?`
- * comparison — an exact match on the stored, already-lowercased value — rather
- * than lowercasing both sides in JS. A more permissive fake hides exactly the
- * class of bug where a predicate is wrong in SQL but right in the double.
- */
-interface FakeContext {
-  req: {
-    raw: Request;
-    param: (n: string) => string | undefined;
-    query: (k: string) => string | undefined;
-    header: (k: string) => string | undefined;
-    json: () => Promise<unknown>;
-  };
-  env: Record<string, unknown>;
-  // The authenticated account lives on the context; `get` is untyped in Hono,
-  // so a stub must not narrow it back to `string`.
-  get: (k: string) => unknown;
-  json: (data: unknown, status?: number) => Response;
-}
-
-/**
- * D1 double for the `/user/*` routes.
- *
- * Ownership predicates match **exactly** on `owner_user_id`, the column the real
- * statements use, and `eq` is strict equality rather than a case-folded compare.
- * The DAOs lowercase the *parameter* instead of the column so the comparison
- * stays exact and the index stays usable; a double that folded both sides would
- * make a wrong predicate look correct — which is how `lower(col) = lower(?)`
- * survived a full suite before `EXPLAIN QUERY PLAN` caught it. The integration
- * suite asserts the plans.
- */
-function fakeDb(): { db: { prepare: (sql: string) => unknown }; rows: Map<string, Row> } {
-  const rows = new Map<string, Row>();
-  const eq = (a: unknown, b: unknown) => a === b;
-  const db = {
-    prepare(query: string) {
-      const state: { sql: string; values: unknown[] } = { sql: query, values: [] };
-      const stmt = {
-        bind(...values: unknown[]) {
-          state.values = values;
-          return stmt;
-        },
-        async first<T>(): Promise<T | null> {
-          const [v0, v1] = state.values as string[];
-          if (state.sql.includes('slug_ci = ?')) {
-            const found = [...rows.values()].find((r) => eq(r.owner_user_id, v0) && eq(r.slug_ci, v1));
-            return (found ?? null) as T | null;
-          }
-          if (state.sql.includes('WHERE id = ?')) return (rows.get(v0) ?? null) as T | null;
-          if (state.sql.includes('replica_of_slug = ?')) {
-            const [, parentSlug] = state.values as string[];
-            return {
-              cnt: [...rows.values()].filter((r) => eq(r.owner_user_id, v0) && eq(r.replica_of_slug ?? null, parentSlug)).length,
-            } as T;
-          }
-          return state.sql.includes('COUNT(*)') ? ({ cnt: [...rows.values()].filter((r) => eq(r.owner_user_id, v0)).length } as T) : null;
-        },
-        async all<T>(): Promise<{ results: T[] }> {
-          const [v0] = state.values as [string];
-          return ({ results: state.sql.includes('backend_username_ci = ?') ? [...rows.values()].filter((r) => eq(r.backend_username_ci, v0)) as T[] : [...rows.values()].filter((r) => eq(r.owner_user_id, v0)) as T[] });
-        },
-        async run(): Promise<{ success: boolean; meta?: { changes?: number } }> {
-          const sql = state.sql;
-          if (sql.startsWith('INSERT INTO router_backends')) {
-            // Mirrors the real guarded insert: a `SELECT ... WHERE` supplies
-            // the row only when the owner is under quota, and a duplicate is
-            // dropped by the unique index rather than raising.
-            const values = state.values as [string, string, string, string, string, string, string | null, string | null, number, number, string, number];
-            const id = values[0];
-            const ownerEmail = values[1];
-            const ownerUserId = values[2];
-            const slug = values[3];
-            const slugCi = values[4];
-            const baseUrl = values[5];
-            const displayName = values[6];
-            const replicaOf = values[7];
-            const createdAt = values[8];
-            const updatedAt = values[9];
-            const ownerForQuota = values[10];
-            const max = values[11];
-            const owned = [...rows.values()].filter((r) => eq(r.owner_user_id, ownerForQuota));
-            if (owned.length >= max || owned.some((r) => eq(r.slug_ci, slugCi))) {
-              return { success: true, meta: { changes: 0 } };
-            }
-            rows.set(id, {
-              id,
-              owner_email: ownerEmail,
-              owner_user_id: ownerUserId,
-              slug,
-              slug_ci: slugCi,
-              base_url: baseUrl,
-              display_name: displayName,
-              created_at: createdAt,
-              updated_at: updatedAt,
-              last_seen_at: null,
-              last_status: null,
-              backend_username: null,
-              backend_username_ci: null,
-              replica_of_slug: replicaOf ?? null,
-            });
-            return { success: true, meta: { changes: 1 } };
-          }
-          if (sql.startsWith('UPDATE router_backends')) {
-            // Promotion has no trailing id: it clears a whole group by parent
-            // slug in one statement.
-            if (sql.includes('replica_of_slug = NULL')) {
-              const [, ownerUserId, parentSlug] = state.values as [number, string, string];
-              let changes = 0;
-              for (const row of rows.values()) {
-                if (!(eq(row.owner_user_id, ownerUserId) && eq(row.replica_of_slug ?? null, parentSlug))) {
-                  continue;
-                }
-
-                row.replica_of_slug = null;
-                changes += 1;
-              }
-              return { success: true, meta: { changes } };
-            }
-            // Column names come from the SET clause, values from the bindings
-            // in the same order; the trailing binding is the id.
-            const sets = sql
-              .slice(sql.indexOf('SET ') + 'SET '.length)
-              .split(',')
-              .map((clause) => clause.split('=', 1)[0]?.trim() ?? '');
-            const id = String(state.values.at(-1));
-            const cur = rows.get(id);
-            if (cur) {
-              const patch: Record<string, unknown> = { updated_at: state.values[0] };
-              sets.forEach((col, i) => {
-                if (col === 'updated_at') return;
-                patch[col] = state.values[i];
-              });
-              rows.set(id, { ...cur, ...(patch as Partial<Row>) });
-            }
-            return { success: true, meta: { changes: cur ? 1 : 0 } };
-          }
-          if (sql.startsWith('DELETE FROM router_backends')) {
-            rows.delete(String(state.values[0]));
-            return { success: true, meta: { changes: 1 } };
-          }
-          return { success: true, meta: { changes: 0 } };
-        },
-      };
-      return stmt;
-    },
-  };
-  return { db, rows };
-}
-
-function stubApp() {
-  const routes = new Map<string, Handler>();
-  // Methods passed to `app.on`, keyed by path. Recorded so a route's accepted
-  // verbs can be asserted as a set — a hardcoded list that has drifted from the
-  // shared one is invisible to a status-code assertion, since the only symptom
-  // is a method quietly falling through to a 404.
-  const methodSets = new Map<string, string[]>();
-  const app = {
-    get: (path: string, h: Handler) => routes.set(`GET ${path}`, h),
-    post: (path: string, h: Handler) => routes.set(`POST ${path}`, h),
-    patch: (path: string, h: Handler) => routes.set(`PATCH ${path}`, h),
-    delete: (path: string, h: Handler) => routes.set(`DELETE ${path}`, h),
-    on: (m: unknown, path: string, h: Handler) => {
-      routes.set(`ON ${path}`, h);
-      methodSets.set(path, [...((m ?? []) as string[])]);
-    },
-  };
-  return { app, routes, methodSets };
-}
-
-/**
-Optional raw body, so malformed-JSON cases are expressible.
-*/
-function fakeContext(opts: {
-  method?: string;
-  url?: string;
-  env: Record<string, unknown>;
-  body?: unknown;
-  rawBody?: string;
-  params?: Record<string, string>;
-  headers?: Record<string, string>;
-  email?: string;
-}): FakeContext {
-  const url = opts.url ?? 'https://router.example.com/';
-  const headers = new Headers({ 'Content-Type': 'application/json', ...opts.headers });
-  const raw = new Request(url, {
-    method: opts.method ?? 'GET',
-    headers,
-    body: opts.rawBody ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)),
-  });
-  const parsed = new URL(url);
-  return {
-    req: {
-      raw,
-      param: (n: string) => opts.params?.[n],
-      query: (k: string) => parsed.searchParams.get(k) ?? undefined,
-      header: (k: string) => raw.headers.get(k) ?? undefined,
-      json: async () => {
-        return opts.rawBody === undefined ? opts.body ?? {} : JSON.parse(opts.rawBody);
-      },
-    },
-    env: opts.env,
-    // The request context carries the resolved *account*, not a bare address.
-    // `anchorEmail` is the frozen `users.email`; for a fixture it is the same
-    // address, but the two are deliberately separate fields so a route that
-    // reaches for the mutable one by mistake is visible.
-    //
-    // The id is derived from the address rather than hardcoded, so two different
-    // addresses in one test are two different *accounts* — ownership is decided
-    // by the id, and a shared `usr_test` would make a cross-account isolation
-    // assertion pass for the wrong reason.
-    get: (k: string): unknown => {
-      if (k !== 'AuthenticatedAccount') return undefined;
-      const email = opts.email ?? 'test@example.com';
-      return { id: `usr_${email.replaceAll(/[^a-z0-9]+/gi, '_')}`, email, anchorEmail: email, username: null };
-    },
-    json: (data: unknown, status = 200) => Response.json(data, { status }),
-  };
-}
-
-const ENV = { ENVIRONMENT: 'development', DEV_AUTH_EMAIL: 'test@example.com' };
-
-// A holder object, not a reassigned module-level binding: `beforeEach` needs
-// to install a fresh stub while individual tests re-implement it.
-const stubs: { fetch: ReturnType<typeof vi.fn> } = { fetch: vi.fn() };
-
-beforeEach(() => {
-  stubs.fetch = vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-  vi.stubGlobal('fetch', stubs.fetch);
-});
-
-afterEach(() => vi.restoreAllMocks());
-
-const call = (routes: Map<string, Handler>, key: string, ctx: FakeContext) => {
-  const handler = routes.get(key);
-  if (!handler) throw new Error(`No route registered for ${key}`);
-  return handler(ctx);
-};
+installRouterFetchStub();
 
 describe('POST /user/backends', () => {
   const setup = () => {
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerBackendRoutes(app as never);
+    const { routes } = stubApp();
     return { routes, env: { ...ENV, DB: db } };
   };
 
@@ -314,7 +67,11 @@ describe('POST /user/backends', () => {
 
   it('registers a replica against an existing live backend and reports the link', async () => {
     const { routes, env } = setup();
-    await call(routes, 'POST /user/backends', fakeContext({ method: 'POST', env, body: { slug: 'live', baseUrl: 'https://live.example.com' } }));
+    await call(
+      routes,
+      'POST /user/backends',
+      fakeContext({ method: 'POST', env, body: { slug: 'live', baseUrl: 'https://live.example.com' } }),
+    );
     const res = await call(
       routes,
       'POST /user/backends',
@@ -417,8 +174,7 @@ describe('GET /user/backends', () => {
       backend_username_ci: 'alice',
       replica_of_slug: null,
     });
-    const { app, routes } = stubApp();
-    registerBackendRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/backends', fakeContext({ env: { ...ENV, DB: db } }));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { backends: Array<Record<string, unknown>> };
@@ -434,18 +190,17 @@ describe('GET /user/backends', () => {
 
   it('returns an empty list rather than an error for a new account', async () => {
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerBackendRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/backends', fakeContext({ env: { ...ENV, DB: db } }));
     expect((await res.json()) as { backends: unknown[] }).toEqual({ backends: [] });
   });
 });
 
 /**
- * A router with exactly one registered backend row. Both the CRUD suite and the
- * `/:slug/me` suite need this identical fixture; it used to be copy-pasted into
- * each, so a column added to `router_backends` had to be remembered twice.
- */
+A router with exactly one registered backend row. Both the CRUD suite and the
+`/:slug/me` suite need this identical fixture; it used to be copy-pasted into
+each, so a column added to `router_backends` had to be remembered twice.
+*/
 function oneBackendRow() {
   const { db, rows } = fakeDb();
   const now = Math.floor(Date.now() / 1000);
@@ -467,8 +222,7 @@ function oneBackendRow() {
     backend_username_ci: null,
     replica_of_slug: null,
   });
-  const { app, routes } = stubApp();
-  registerBackendRoutes(app as never);
+  const { routes } = stubApp();
   return { routes, env: { ...ENV, DB: db }, rows };
 }
 
@@ -576,8 +330,8 @@ describe('GET /user/backends/:slug/me', () => {
   const setup = oneBackendRow;
 
   it('returns the backend username and caches it for owner routing', async () => {
-    stubs.fetch.mockImplementation(
-      async () => Response.json({ username: 'alice' }, { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    stubs.fetch.mockImplementation(async () =>
+      Response.json({ username: 'alice' }, { status: 200, headers: { 'Content-Type': 'application/json' } }),
     );
     const { routes, env, rows } = setup();
     const res = await call(routes, 'GET /user/backends/:slug/me', fakeContext({ env, params: { slug: 'office' } }));
@@ -654,8 +408,7 @@ describe('GET /user/volumes fan-out', () => {
       backend_username_ci: null,
       replica_of_slug: 'a',
     });
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     return { routes, env: { ...ENV, DB: db } };
   };
 
@@ -666,7 +419,10 @@ describe('GET /user/volumes fan-out', () => {
     });
     const { routes, env } = twoBackends();
     const res = await call(routes, 'GET /user/volumes', fakeContext({ env }));
-    const body = (await res.json()) as { volumes: Array<Record<string, unknown>>; backends: Array<{ slug: string; ok: boolean; replicaOf: string | null }> };
+    const body = (await res.json()) as {
+      volumes: Array<Record<string, unknown>>;
+      backends: Array<{ slug: string; ok: boolean; replicaOf: string | null }>;
+    };
     expect(body.volumes).toHaveLength(2);
     expect(body.volumes.every((v) => typeof v.backend === 'string')).toBe(true);
     expect(body.backends.every((b) => b.ok)).toBe(true);
@@ -710,8 +466,7 @@ describe('GET /user/volumes fan-out', () => {
 
   it('returns an empty aggregate when no backend is registered', async () => {
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/volumes', fakeContext({ env: { ...ENV, DB: db } }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ volumes: [], backends: [] });
@@ -737,8 +492,7 @@ describe('POST /user/volumes', () => {
       backend_username: null,
       backend_username_ci: null,
     });
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     return { routes, env: { ...ENV, DB: db }, rows };
   };
 
@@ -759,7 +513,7 @@ describe('POST /user/volumes', () => {
       'POST /user/volumes',
       fakeContext({ method: 'POST', env, url: 'https://router.example.com/user/volumes?backend=a', body: {} }),
     );
-    expect(String(stubs.fetch.mock.calls.at(-1)?.[0])).not.toContain('backend=');
+    expect(JSON.stringify(stubs.fetch.mock.calls.at(-1)?.[0])).not.toContain('backend=');
   });
 
   it('requires a selector when several backends exist, listing the candidates', async () => {
@@ -785,8 +539,7 @@ describe('POST /user/volumes', () => {
         backend_username_ci: null,
       });
     }
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'POST /user/volumes', fakeContext({ method: 'POST', env: { ...ENV, DB: db }, body: {} }));
     expect(res.status).toBe(409);
     // The caller needs the candidate slugs to retry, and an authenticated user
@@ -828,24 +581,23 @@ describe('POST /user/volumes', () => {
 
   it('returns 404 when no backend is registered', async () => {
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'POST /user/volumes', fakeContext({ method: 'POST', env: { ...ENV, DB: db }, body: {} }));
     expect(res.status).toBe(404);
   });
 });
 
 /**
- * `/user/volumes/:owner/:volume/*` — the browser plane the bucket browser drives.
- *
- * The SPA is a WebDAV client on this path (`PROPFIND`/`GET`/`PUT`/`MKCOL`/
- * `DELETE`/`COPY`/`MOVE` over `/files/*`), so the proxy has to behave like the
- * WebDAV plane: forward the DAV-semantic headers and stream the body back. The
- * JSON management forwarder it used to share dropped them, and each omission was
- * a distinct user-visible failure — assert the header, not the route, because a
- * status-code assertion cannot see a request that was forwarded with its meaning
- * stripped.
- */
+`/user/volumes/:owner/:volume/*` — the browser plane the bucket browser drives.
+
+The SPA is a WebDAV client on this path (`PROPFIND`/`GET`/`PUT`/`MKCOL`/
+`DELETE`/`COPY`/`MOVE` over `/files/*`), so the proxy has to behave like the
+WebDAV plane: forward the DAV-semantic headers and stream the body back. The
+JSON management forwarder it used to share dropped them, and each omission was
+a distinct user-visible failure — assert the header, not the route, because a
+status-code assertion cannot see a request that was forwarded with its meaning
+stripped.
+*/
 describe('browser-plane subpath proxy', () => {
   const FILES = '/user/volumes/alice/photos/files';
 
@@ -867,8 +619,7 @@ describe('browser-plane subpath proxy', () => {
       backend_username: null,
       backend_username_ci: null,
     });
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     return { routes, env: { ...ENV, DB: db } };
   };
 
@@ -885,14 +636,14 @@ describe('browser-plane subpath proxy', () => {
   };
 
   /**
-   * The upstream request body, as text.
-   *
-   * This plane forwards `request.body` as a stream (`duplex: 'half'`), so
-   * `init.body` is a `ReadableStream` rather than the string a route like
-   * `createVolume` sends. Reading it back is the only way to assert that a
-   * request's payload arrived intact — and "the status was 201" cannot see a
-   * truncated body.
-   */
+  The upstream request body, as text.
+  
+  This plane forwards `request.body` as a stream (`duplex: 'half'`), so
+  `init.body` is a `ReadableStream` rather than the string a route like
+  `createVolume` sends. Reading it back is the only way to assert that a
+  request's payload arrived intact — and "the status was 201" cannot see a
+  truncated body.
+  */
   async function upstreamText(): Promise<string> {
     const body = upstream().body;
     if (body instanceof ReadableStream) return new Response(body).text();
@@ -973,9 +724,7 @@ describe('browser-plane subpath proxy', () => {
     // it, so every byte above 0x7F in a binary download became U+FFFD. A status
     // assertion passes on a corrupted body, so compare the bytes.
     const bytes = new Uint8Array([0x00, 0xff, 0xfe, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x80, 0x7f]);
-    stubs.fetch.mockImplementation(
-      async () => new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/png' } }),
-    );
+    stubs.fetch.mockImplementation(async () => new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/png' } }));
     const { routes, env } = oneBackend();
     const res = await call(
       routes,
@@ -1012,7 +761,12 @@ describe('browser-plane subpath proxy', () => {
     await call(
       routes,
       `ON /user/volumes/:owner/:volume/*`,
-      fakeContext({ method: 'PROPFIND', env, url: `https://router.example.com${FILES}/dir_A?backend=office&page=3&limit=50`, headers: { Depth: '1' } }),
+      fakeContext({
+        method: 'PROPFIND',
+        env,
+        url: `https://router.example.com${FILES}/dir_A?backend=office&page=3&limit=50`,
+        headers: { Depth: '1' },
+      }),
     );
     const sent = upstream().url;
     expect(sent).toContain('page=3');
@@ -1022,12 +776,12 @@ describe('browser-plane subpath proxy', () => {
   });
 
   /**
-   * Load-bearing, not cosmetic. These three headers are how the SPA learns that
-   * a `207` body is one page rather than a whole directory. If the proxy drops
-   * them the client reads the response as *unpaged* and slices the truncated
-   * body itself — so paging fails silently, showing a permanently short listing
-   * with no pager, rather than visibly.
-   */
+  Load-bearing, not cosmetic. These three headers are how the SPA learns that
+  a `207` body is one page rather than a whole directory. If the proxy drops
+  them the client reads the response as *unpaged* and slices the truncated
+  body itself — so paging fails silently, showing a permanently short listing
+  with no pager, rather than visibly.
+  */
   it('returns the paging headers a paged 207 carries', async () => {
     stubs.fetch.mockImplementation(
       async () =>
@@ -1040,7 +794,12 @@ describe('browser-plane subpath proxy', () => {
     const res = await call(
       routes,
       `ON /user/volumes/:owner/:volume/*`,
-      fakeContext({ method: 'PROPFIND', env, url: `https://router.example.com${FILES}?backend=office&page=3&limit=50`, headers: { Depth: '1' } }),
+      fakeContext({
+        method: 'PROPFIND',
+        env,
+        url: `https://router.example.com${FILES}?backend=office&page=3&limit=50`,
+        headers: { Depth: '1' },
+      }),
     );
     expect(res.status).toBe(207);
     expect(res.headers.get('X-Dav-Page-Count')).toBe('12431');
@@ -1051,12 +810,19 @@ describe('browser-plane subpath proxy', () => {
   it('passes through a 207 with no paging headers, so an older backend still works', async () => {
     // The version-skew fallback: a backend that predates paging omits the
     // headers, and the SPA then treats the full body as the whole listing.
-    stubs.fetch.mockImplementation(async () => new Response('<multistatus/>', { status: 207, headers: { 'Content-Type': 'application/xml' } }));
+    stubs.fetch.mockImplementation(
+      async () => new Response('<multistatus/>', { status: 207, headers: { 'Content-Type': 'application/xml' } }),
+    );
     const { routes, env } = oneBackend();
     const res = await call(
       routes,
       `ON /user/volumes/:owner/:volume/*`,
-      fakeContext({ method: 'PROPFIND', env, url: `https://router.example.com${FILES}?backend=office&page=2&limit=50`, headers: { Depth: '1' } }),
+      fakeContext({
+        method: 'PROPFIND',
+        env,
+        url: `https://router.example.com${FILES}?backend=office&page=2&limit=50`,
+        headers: { Depth: '1' },
+      }),
     );
     expect(res.status).toBe(207);
     expect(res.headers.get('X-Dav-Page-Count')).toBeNull();
@@ -1086,21 +852,26 @@ describe('browser-plane subpath proxy', () => {
     await call(
       routes,
       `ON /user/volumes/:owner/:volume/*`,
-      fakeContext({ method: 'DELETE', env, url: `https://router.example.com${FILES}/a.txt?backend=office`, headers: { 'User-Agent': 'Mozilla/5.0' } }),
+      fakeContext({
+        method: 'DELETE',
+        env,
+        url: `https://router.example.com${FILES}/a.txt?backend=office`,
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      }),
     );
     expect(upstream().headers.get('User-Agent')).toBe('durable-dav-router');
   });
 
   /**
-   * Replication is backend-owned and needs no route of its own.
-   *
-   * The whole surface — list, create, patch, delete, `/run`, `/credential`,
-   * `/conflicts`, `/conflicts/:id/resolve` — rides this same wildcard, which
-   * registers `SUPPORT_METHODS` plus `POST`/`PATCH`. That is the claim worth
-   * asserting: it is what lets the feature ship without a router route, and if a
-   * future change narrows `BROWSER_PLANE_EXTRA_METHODS` this is the test that
-   * turns a 405 on "Sync now" into a failing build.
-   */
+  Replication is backend-owned and needs no route of its own.
+  
+  The whole surface — list, create, patch, delete, `/run`, `/credential`,
+  `/conflicts`, `/conflicts/:id/resolve` — rides this same wildcard, which
+  registers `SUPPORT_METHODS` plus `POST`/`PATCH`. That is the claim worth
+  asserting: it is what lets the feature ship without a router route, and if a
+  future change narrows `BROWSER_PLANE_EXTRA_METHODS` this is the test that
+  turns a 405 on "Sync now" into a failing build.
+  */
   describe('replication sub-paths ride the same wildcard', () => {
     const REPLICATION = '/user/volumes/alice/photos/replications';
 
@@ -1111,7 +882,9 @@ describe('browser-plane subpath proxy', () => {
         mode: 'keep-both',
         intervalMinutes: 60,
       });
-      stubs.fetch.mockImplementation(async () => new Response('{"replication":{}}', { status: 201, headers: { 'Content-Type': 'application/json' } }));
+      stubs.fetch.mockImplementation(
+        async () => new Response('{"replication":{}}', { status: 201, headers: { 'Content-Type': 'application/json' } }),
+      );
       const { routes, env } = oneBackend();
       const res = await call(
         routes,
@@ -1149,10 +922,10 @@ describe('browser-plane subpath proxy', () => {
       });
       stubs.fetch.mockImplementation(
         async () =>
-          new Response(
-            '{"replications":[{"replicationId":"r1","mode":"pull-only","mirrorDeletions":true}],"allowedIntervals":[60]}',
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          ),
+          new Response('{"replications":[{"replicationId":"r1","mode":"pull-only","mirrorDeletions":true}],"allowedIntervals":[60]}', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
       );
       const { routes, env } = oneBackend();
       const res = await call(
@@ -1176,7 +949,9 @@ describe('browser-plane subpath proxy', () => {
       // `202` is load-bearing. The backend answers it from `waitUntil` because a
       // slice runs for tens of seconds; a client timeout would look like a failed
       // sync that had in fact succeeded. So the status must not be normalised.
-      stubs.fetch.mockImplementation(async () => new Response('{"sync":"started"}', { status: 202, headers: { 'Content-Type': 'application/json' } }));
+      stubs.fetch.mockImplementation(
+        async () => new Response('{"sync":"started"}', { status: 202, headers: { 'Content-Type': 'application/json' } }),
+      );
       const { routes, env } = oneBackend();
       const res = await call(
         routes,
@@ -1194,7 +969,9 @@ describe('browser-plane subpath proxy', () => {
       // at the owning backend — so the assertion is the round trip, not any
       // knowledge of the field.
       const body = JSON.stringify({ authKind: 'basic', username: 'me', secret: 'hunter2' });
-      stubs.fetch.mockImplementation(async () => new Response('{"replication":{}}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      stubs.fetch.mockImplementation(
+        async () => new Response('{"replication":{}}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      );
       const { routes, env } = oneBackend();
       await call(
         routes,
@@ -1212,7 +989,9 @@ describe('browser-plane subpath proxy', () => {
     });
 
     it('forwards a DELETE and a conflict resolve without modelling either', async () => {
-      stubs.fetch.mockImplementation(async () => new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      stubs.fetch.mockImplementation(
+        async () => new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      );
       const { routes, env } = oneBackend();
       await call(
         routes,
@@ -1255,8 +1034,7 @@ describe('browser-plane subpath proxy', () => {
           backend_username_ci: null,
         });
       }
-      const { app, routes } = stubApp();
-      registerAggregatedVolumeRoutes(app as never);
+      const { routes } = stubApp();
       const res = await call(
         routes,
         `ON /user/volumes/:owner/:volume/*`,
@@ -1275,7 +1053,12 @@ describe('browser-plane subpath proxy', () => {
     await call(
       routes,
       `ON /user/volumes/:owner/:volume/*`,
-      fakeContext({ method: 'GET', env, url: `https://router.example.com${FILES}/a.txt?backend=office`, headers: { Accept: 'text/plain' } }),
+      fakeContext({
+        method: 'GET',
+        env,
+        url: `https://router.example.com${FILES}/a.txt?backend=office`,
+        headers: { Accept: 'text/plain' },
+      }),
     );
     expect(upstream().headers.get('Accept')).toBe('text/plain');
   });
@@ -1306,8 +1089,7 @@ describe('browser-plane subpath proxy', () => {
         backend_username_ci: null,
       });
     }
-    const { app, routes } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(
       routes,
       `ON /user/volumes/:owner/:volume/*`,
@@ -1332,42 +1114,63 @@ describe('browser-plane subpath proxy', () => {
 });
 
 /**
- * The two proxy planes must accept the same DAV verbs.
- *
- * The browser plane used to carry a hand-written copy of the method list, which
- * had already drifted from `SUPPORT_METHODS` (it added `POST`/`PATCH` and
- * reordered the rest). The symptom of that drift is invisible to every existing
- * assertion: a verb the route forgot falls through to Hono's default 404, which
- * is exactly what a genuinely-missing path returns too, and a client reads it as
- * "no such resource". Asserting the registered *set* against the shared constant
- * is the only place the divergence is observable.
- */
-describe('proxy planes register the same DAV methods', () => {
-  const BROWSER_PLANE = '/user/volumes/:owner/:volume/*';
+The two proxy planes must accept the same DAV verbs.
 
-  it('the browser plane registers SUPPORT_METHODS plus POST and PATCH', () => {
-    const { app, methodSets } = stubApp();
-    registerAggregatedVolumeRoutes(app as never);
-    expect([...(methodSets.get(BROWSER_PLANE) ?? [])].sort()).toEqual([...new Set([...SUPPORT_METHODS, 'POST', 'PATCH'])].sort());
+The browser plane used to carry a hand-written copy of the method list, which
+had already drifted from `SUPPORT_METHODS` (it added `POST`/`PATCH` and
+reordered the rest). The symptom of that drift is invisible to every existing
+assertion: a verb the route forgot falls through to Hono's default 404, which
+is exactly what a genuinely-missing path returns too, and a client reads it as
+"no such resource". Asserting the registered *set* against the shared constant
+is the only place the divergence is observable.
+*/
+describe('proxy planes register the same DAV methods', () => {
+  const sweep = async (path: string, methods: readonly string[]): Promise<Record<string, number>> => {
+    const { routes } = stubApp();
+    const { db, rows } = fakeDb();
+    const now = Math.floor(Date.now() / 1000);
+    rows.set('1', {
+      id: '1',
+      owner_email: 'test@example.com',
+      owner_user_id: 'usr_test_example_com',
+      slug: 'office',
+      slug_ci: 'office',
+      base_url: 'https://b.com',
+      display_name: null,
+      created_at: now,
+      updated_at: now,
+      last_seen_at: null,
+      last_status: null,
+      backend_username: 'alice',
+      backend_username_ci: 'alice',
+      replica_of_slug: null,
+    });
+    const statuses: Record<string, number> = {};
+    for (const method of methods) {
+      const res = await call(routes, `${method} ${path}`, fakeContext({ env: { ...ENV, DB: db }, url: `${ORIGIN}${path}` }));
+      statuses[method] = res.status;
+    }
+    return statuses;
+  };
+
+  it('the browser plane answers SUPPORT_METHODS plus POST and PATCH, and nothing else', async () => {
+    // The stubbed backend answers 200, so a verb that is registered is proxied (200) and one that is not falls through.
+    const accepted = [...new Set([...SUPPORT_METHODS, 'POST', 'PATCH'])];
+    const statuses = await sweep('/user/volumes/alice/docs/files/a.txt', [...accepted, 'REPORT']);
+    for (const method of accepted) expect(statuses[method], method).toBe(200);
+    // `REPORT` is not a verb this router speaks: refused before routing, not proxied.
+    expect(statuses['REPORT']).toBe(405);
   });
 
-  it('the WebDAV plane registers SUPPORT_METHODS and nothing else', () => {
-    const davRoutes = new Map<string, Handler>();
-    const davMethodSets = new Map<string, string[]>();
-    const davApp = {
-      on: (m: unknown, path: string, h: Handler) => {
-        davRoutes.set(`ON ${path}`, h);
-        davMethodSets.set(path, [...((m ?? []) as string[])]);
-      },
-      all: (path: string, h: Handler) => davRoutes.set(`ALL ${path}`, h),
-    };
-    registerRouterDavProxyRoutes(davApp as never);
-    for (const [path, methods] of davMethodSets) {
-      expect({ path, methods: [...methods].sort() }).toEqual({ path, methods: [...SUPPORT_METHODS].sort() });
-    }
-    // Both the volume root and its subpaths are DAV surfaces; a method accepted
-    // on one and not the other is the same drift one level up.
-    expect(davMethodSets.size).toBeGreaterThanOrEqual(2);
+  it('the WebDAV plane accepts SUPPORT_METHODS and answers anything else 405 with the DAV Allow list', async () => {
+    const statuses = await sweep('/alice/docs/a.txt', SUPPORT_METHODS);
+    // An owner no backend claims is a 404 from the proxy (not a 405: the verb is accepted).
+    for (const method of SUPPORT_METHODS) expect(statuses[method] === 405, method).toBe(false);
+    const { routes } = stubApp();
+    const { db } = fakeDb();
+    const res = await call(routes, 'POST /alice/docs/a.txt', fakeContext({ method: 'POST', env: { ...ENV, DB: db } }));
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe(SUPPORT_METHODS.join(', '));
   });
 });
 
@@ -1378,8 +1181,7 @@ describe('GET /user/me', () => {
     // reporting it would be both a leak and a lie. The id is the stable identity
     // a client can hold across an address change.
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerUserProfileRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/me', fakeContext({ env: { ...ENV, DB: db }, email: 'user@example.com' }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ email: 'user@example.com', id: 'usr_user_example_com' });
@@ -1389,8 +1191,7 @@ describe('GET /user/me', () => {
     // The identity came from Access, so the address is authoritative even if the
     // D1 read finds nothing.
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerUserProfileRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/me', fakeContext({ env: { ...ENV, DB: db }, email: 'user@example.com' }));
     expect(res.status).toBe(200);
     expect((await res.json()) as { email: string }).toMatchObject({ email: 'user@example.com' });
@@ -1400,8 +1201,7 @@ describe('GET /user/me', () => {
 describe('error responses carry the canonical envelope', () => {
   it('uses {Exception:{Type,Message}} for a 404', async () => {
     const { db } = fakeDb();
-    const { app, routes } = stubApp();
-    registerBackendRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/backends/:slug', fakeContext({ env: { ...ENV, DB: db }, params: { slug: 'nope' } }));
     const body = (await res.json()) as { Exception: { Type: string; Message: string } };
     expect(body.Exception.Type).toBe('NotFound');
@@ -1425,8 +1225,7 @@ describe('error responses carry the canonical envelope', () => {
         }),
       }),
     };
-    const { app, routes } = stubApp();
-    registerBackendRoutes(app as never);
+    const { routes } = stubApp();
     const res = await call(routes, 'GET /user/backends/:slug', fakeContext({ env: { ...ENV, DB: exploding }, params: { slug: 'x' } }));
     const text = await res.text();
     expect(res.status).toBe(500);

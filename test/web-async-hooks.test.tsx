@@ -24,11 +24,11 @@ function deferred<T>(): Deferred<T> {
 afterEach(cleanup);
 
 /**
- * `useAsyncLoad` is the guard six call sites used to hand-roll, and one of them
- * was missing it — which is why it is tested as a hook rather than through a
- * consumer. Everything here is a cancellation or a staleness property, none of
- * which a component test can reach without arranging the same overlap.
- */
+`useAsyncLoad` is the guard six call sites used to hand-roll, and one of them
+was missing it — which is why it is tested as a hook rather than through a
+consumer. Everything here is a cancellation or a staleness property, none of
+which a component test can reach without arranging the same overlap.
+*/
 describe('useAsyncLoad', () => {
   function Probe({ load, onError, reloadKey }: { load: () => Promise<string>; onError?: (e: unknown) => void; reloadKey?: string }) {
     const { data = 'none', loading, reload, patch } = useAsyncLoad(load, { onError, reloadKey });
@@ -91,7 +91,7 @@ describe('useAsyncLoad', () => {
     second.resolve('newer');
     await waitFor(() => expect(screen.getByTestId('value').textContent).toBe('newer'));
     first.reject(new Error('stale failure'));
-    await first.promise.catch(() => undefined);
+    await first.promise.catch(() => {});
     await Promise.resolve();
     // The superseded request's failure is not the user-visible one.
     expect(onError).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe('useAsyncLoad', () => {
     const { unmount } = render(<Probe load={() => pending.promise} onError={onError} />);
     unmount();
     pending.reject(new Error('too late'));
-    await pending.promise.catch(() => undefined);
+    await pending.promise.catch(() => {});
     await Promise.resolve();
     expect(onError).not.toHaveBeenCalled();
   });
@@ -217,7 +217,7 @@ describe('useBusyAction', () => {
           onClick={() => {
             void run(async () => {
               throw new Error('nope');
-            }).catch(onRejected ?? (() => undefined));
+            }).catch(onRejected ?? (() => {}));
           }}
         >
           fail

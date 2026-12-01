@@ -7,13 +7,13 @@ export interface TabItem<T extends string> {
 }
 
 /**
- * A real tablist.
- *
- * The previous Files/Buckets switcher was two `Button`s: it looked like a
- * segmented control but announced nothing about the relationship between the
- * buttons and the panel below them. `role="tab"`/`aria-selected` gives assistive
- * tech the same model the URL already carries in `?tab=`.
- */
+A real tablist.
+
+The previous Files/Buckets switcher was two `Button`s: it looked like a
+segmented control but announced nothing about the relationship between the
+buttons and the panel below them. `role="tab"`/`aria-selected` gives assistive
+tech the same model the URL already carries in `?tab=`.
+*/
 export function Tabs<T extends string>({
   items,
   value,

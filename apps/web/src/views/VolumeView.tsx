@@ -2,13 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Files, FolderUp, Plus, Settings2, Upload } from 'lucide-react';
-import { cn } from '@rexezuge/web';
+import { cn, Button, Card } from '@rexezuge/web';
 import type { VolumeDetail } from '../types';
 import { parentDavPath, stripSlashes } from '../lib/davXml';
 import { withBackendSelector } from '../lib/backendSelector';
 import { clampPage, readStoredPageSize, storePageSize } from '../lib/davPage';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
 import { Tabs } from '../components/ui/Tabs';
 import { BreadcrumbBar } from '../components/layout/BreadcrumbBar';
 import { VolumeSettingsTab } from '../components/volume/VolumeSettingsTab';
@@ -21,21 +19,21 @@ import { VolumeFilePager } from './volume/VolumeFilePager';
 import { AppPage, RefreshButton } from '@rexezuge/web';
 
 /**
- * Normalise a `?path=` query value into a safe volume-relative path.
- *
- * `?path=` is user-supplied (share links, hand-edited URLs) and is fed straight
- * into `davClient.entryUrl`, so it must be validated here rather than trusted.
- * `stripSlashes` alone was not enough:
- *
- * - `encodeURIComponent` does not encode `.`, so `..` segments survived into
- *   the request URL and the browser normalised them out of the volume base —
- *   `?path=../../admin` issued a request to `/user/volumes/o/admin`.
- * - Empty segments (`a//b`) produce a guaranteed 400 from the server's
- *   `isValidInnerPath`.
- *
- * Anything that is not a plain non-empty, non-dot segment is dropped, so the
- * worst case is that the path silently becomes the volume root.
- */
+Normalise a `?path=` query value into a safe volume-relative path.
+
+`?path=` is user-supplied (share links, hand-edited URLs) and is fed straight
+into `davClient.entryUrl`, so it must be validated here rather than trusted.
+`stripSlashes` alone was not enough:
+
+- `encodeURIComponent` does not encode `.`, so `..` segments survived into
+  the request URL and the browser normalised them out of the volume base —
+  `?path=../../admin` issued a request to `/user/volumes/o/admin`.
+- Empty segments (`a//b`) produce a guaranteed 400 from the server's
+  `isValidInnerPath`.
+
+Anything that is not a plain non-empty, non-dot segment is dropped, so the
+worst case is that the path silently becomes the volume root.
+*/
 function cleanPath(raw: string | null): string {
   const segments = stripSlashes(raw ?? '')
     .split('/')
@@ -44,7 +42,13 @@ function cleanPath(raw: string | null): string {
 }
 
 // Thin composition root: routing + hook slices + presentational children.
-function VolumeView({ authorized, showNotice }: { authorized: boolean | null; showNotice: (kind: 'success' | 'error', message: string) => void }) {
+function VolumeView({
+  authorized,
+  showNotice,
+}: {
+  authorized: boolean | null;
+  showNotice: (kind: 'success' | 'error', message: string) => void;
+}) {
   const { owner = '', volume = '' } = useParams<{ owner: string; volume: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -61,7 +65,15 @@ function VolumeView({ authorized, showNotice }: { authorized: boolean | null; sh
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const { entries, status, refresh, crumbs, notice, consumeNotice, paging } = useVolumeFiles(owner, volume, path, authorized, backend, page, pageSize);
+  const { entries, status, refresh, crumbs, notice, consumeNotice, paging } = useVolumeFiles(
+    owner,
+    volume,
+    path,
+    authorized,
+    backend,
+    page,
+    pageSize,
+  );
   const mutations = useVolumeMutations(owner, volume, path, showNotice, refresh, backend);
 
   useEffect(() => {
@@ -208,9 +220,7 @@ function VolumeView({ authorized, showNotice }: { authorized: boolean | null; sh
         </AppPage>
       ) : (
         <AppPage>
-          <Card
-            className={cn('relative', dragging && 'ring-2 ring-[var(--color-accent)]/60')}
-          >
+          <Card className={cn('relative', dragging && 'ring-2 ring-[var(--color-accent)]/60')}>
             <div
               onDragOver={(event) => {
                 if (!event.dataTransfer.types.includes('Files')) return;

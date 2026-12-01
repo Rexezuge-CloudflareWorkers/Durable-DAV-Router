@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Card, CardHeader, CardTitle } from '../ui/Card';
-import { LanguageSelector } from '@rexezuge/web';
+import { LanguageSelector, Card, CardHeader, CardTitle } from '@rexezuge/web';
 import { SUPPORTED_LANGUAGES } from '../../i18n';
 
 export function LanguageSettingsCard({

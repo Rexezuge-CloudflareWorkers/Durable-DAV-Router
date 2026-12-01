@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { BackendService, normalizeBaseUrl, normalizeSlug } from '@durable-dav-router/backend-services/router';
-import { classifyProbeStatus, describeBackendFailure, joinBackendUrl, joinBackendUrlWithoutSelector, resolveBackend, rewriteDestinationForBackend, stripBackendSelector } from '@durable-dav-router/backend-services/router';
+import {
+  classifyProbeStatus,
+  describeBackendFailure,
+  joinBackendUrl,
+  joinBackendUrlWithoutSelector,
+  resolveBackend,
+  rewriteDestinationForBackend,
+  stripBackendSelector,
+} from '@durable-dav-router/backend-services/router';
 import type { BackendOwner, RouterBackendRow } from '@durable-dav-router/backend-data/dao';
 import type { AccountIdentity } from '@durable-dav-router/backend-services/identity';
 import { BadRequestError, ConflictError, DatabaseError, NotFoundError } from '@rexezuge/errors';
 
 /**
- * A resolved caller. `anchorEmail` is the account's frozen `users.email` — for a
- * pre-0004 account that is its real address; for a newer one it can be an opaque
- * `anchor-<hex>@users.invalid`. Neither the id nor the anchor changes when the
- * account's sign-in address does, which is the property every test below leans
- * on.
- */
+A resolved caller. `anchorEmail` is the account's frozen `users.email` — for a
+pre-0004 account that is its real address; for a newer one it can be an opaque
+`anchor-<hex>@users.invalid`. Neither the id nor the anchor changes when the
+account's sign-in address does, which is the property every test below leans
+on.
+*/
 function account(email = 'user@example.com', id = 'usr_test1'): AccountIdentity {
   return { id, email, anchorEmail: email, username: null };
 }
@@ -198,7 +206,15 @@ describe('BackendService with fakes', () => {
         [...store.values()].filter((r) => (r.backend_username_ci ?? '').toLowerCase() === usernameCi.toLowerCase()),
       countByOwnerUserId: async (ownerUserId: string) => [...store.values()].filter((r) => r.owner_user_id === ownerUserId).length,
       createGuarded: async (
-        input: { id: string; owner: BackendOwner; slug: string; baseUrl: string; displayName: string | null; replicaOf: string | null; now: number },
+        input: {
+          id: string;
+          owner: BackendOwner;
+          slug: string;
+          baseUrl: string;
+          displayName: string | null;
+          replicaOf: string | null;
+          now: number;
+        },
         max: number,
       ): Promise<'ok' | 'duplicate' | 'quota-exceeded'> => {
         // Mirror the real statement: the quota check and the insert are one
@@ -228,7 +244,15 @@ describe('BackendService with fakes', () => {
         });
         return 'ok';
       },
-      create: async (input: { id: string; owner: BackendOwner; slug: string; baseUrl: string; displayName: string | null; replicaOf: string | null; now: number }) => {
+      create: async (input: {
+        id: string;
+        owner: BackendOwner;
+        slug: string;
+        baseUrl: string;
+        displayName: string | null;
+        replicaOf: string | null;
+        now: number;
+      }) => {
         store.set(input.id, {
           id: input.id,
           owner_email: input.owner.anchorEmail.toLowerCase(),
@@ -267,7 +291,7 @@ describe('BackendService with fakes', () => {
           display_name: patch.displayName ?? cur.display_name,
           backend_username: patch.backendUsername ?? cur.backend_username,
           backend_username_ci: usernameCi,
-          replica_of_slug: patch.replicaOf === undefined ? cur.replica_of_slug ?? null : patch.replicaOf,
+          replica_of_slug: patch.replicaOf === undefined ? (cur.replica_of_slug ?? null) : patch.replicaOf,
           updated_at: patch.now,
         });
       },
@@ -277,10 +301,7 @@ describe('BackendService with fakes', () => {
         ).length,
       clearReplicaOfForParent: async (ownerUserId: string, parentSlug: string, now: number) => {
         for (const [id, current] of store) {
-          if (
-            current.owner_user_id === ownerUserId &&
-            (current.replica_of_slug ?? '').toLowerCase() === parentSlug.toLowerCase()
-          ) {
+          if (current.owner_user_id === ownerUserId && (current.replica_of_slug ?? '').toLowerCase() === parentSlug.toLowerCase()) {
             store.set(id, { ...current, replica_of_slug: null, updated_at: now });
           }
         }
@@ -295,9 +316,7 @@ describe('BackendService with fakes', () => {
     const dao = fakeDAO();
     const svc = new BackendService({ DB: {} as never }, { backendDAO: () => Promise.resolve(dao as never) });
     await svc.createBackend({ owner: account('User@Example.com'), slug: 'office', baseUrl: 'https://dav.example.com' });
-    await expect(
-      svc.createBackend({ owner: account(), slug: 'office', baseUrl: 'https://other.example.com' }),
-    ).rejects.toThrow();
+    await expect(svc.createBackend({ owner: account(), slug: 'office', baseUrl: 'https://other.example.com' })).rejects.toThrow();
   });
 
   it('resolves concurrent creates without a duplicate (uniqueness enforced in the insert)', async () => {
@@ -320,16 +339,18 @@ describe('BackendService with fakes', () => {
     const prod = new BackendService({ DB: {} as never, ENVIRONMENT: 'production' } as never, {
       backendDAO: () => Promise.resolve(fakeDAO() as never),
     });
-    await expect(prod.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'local', baseUrl: 'http://localhost:8787' })).rejects.toThrow(
-      /private, loopback/i,
-    );
+    await expect(
+      prod.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'local', baseUrl: 'http://localhost:8787' }),
+    ).rejects.toThrow(/private, loopback/i);
 
     // A co-located backend is a legitimate self-hosted setup, so an unset flag
     // outside production must not block it.
     const dev = new BackendService({ DB: {} as never, ENVIRONMENT: 'development' } as never, {
       backendDAO: () => Promise.resolve(fakeDAO() as never),
     });
-    await expect(dev.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'local', baseUrl: 'http://localhost:8787' })).resolves.toBeTruthy();
+    await expect(
+      dev.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'local', baseUrl: 'http://localhost:8787' }),
+    ).resolves.toBeTruthy();
   });
 
   it('lets ALLOW_PRIVATE_BACKEND_HOSTS override the environment default', async () => {
@@ -343,9 +364,9 @@ describe('BackendService with fakes', () => {
     const devOptOut = new BackendService({ DB: {} as never, ENVIRONMENT: 'development', ALLOW_PRIVATE_BACKEND_HOSTS: 'false' } as never, {
       backendDAO: () => Promise.resolve(fakeDAO() as never),
     });
-    await expect(devOptOut.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'local', baseUrl: 'http://localhost:8787' })).rejects.toThrow(
-      /private, loopback/i,
-    );
+    await expect(
+      devOptOut.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'local', baseUrl: 'http://localhost:8787' }),
+    ).rejects.toThrow(/private, loopback/i);
   });
 
   it('raises a database error instead of reporting a D1 outage as "not found"', async () => {
@@ -381,7 +402,9 @@ describe('BackendService with fakes', () => {
     const dao = fakeDAO();
     const svc = new BackendService({ DB: {} as never, MAX_BACKENDS_PER_USER: '1' }, { backendDAO: () => Promise.resolve(dao as never) });
     await svc.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'a', baseUrl: 'https://a.example.com' });
-    await expect(svc.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'b', baseUrl: 'https://b.example.com' })).rejects.toThrow();
+    await expect(
+      svc.createBackend({ owner: account('u@example.com', 'usr_u'), slug: 'b', baseUrl: 'https://b.example.com' }),
+    ).rejects.toThrow();
   });
 
   describe('replica grouping', () => {
@@ -430,7 +453,7 @@ describe('BackendService with fakes', () => {
       ).rejects.toThrow(/cannot be the parent/i);
     });
 
-    it('cannot point another account\'s backend at this account\'s group', async () => {
+    it("cannot point another account's backend at this account's group", async () => {
       const dao = fakeDAO();
       const svc = new BackendService({ DB: {} as never }, { backendDAO: () => Promise.resolve(dao as never) });
       await svc.createBackend({ owner: owner(), slug: 'live', baseUrl: 'https://live.example.com' });

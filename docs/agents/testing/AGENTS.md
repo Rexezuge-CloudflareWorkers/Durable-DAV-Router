@@ -4,16 +4,16 @@ Scope: unit + integration tests. Parent index: `../../../AGENTS.md`.
 
 Two gates, run by the same `pnpm run test` / `pnpm run test:coverage`:
 
-| Config | Covers | Floor (measured) |
-| --- | --- | --- |
-| `vitest.config.mts` | `apps/api` + `packages/**` | **88 / 80 / 88 / 91** (89.6 / 82.0 / 89.7 / 92.1) |
-| `vitest.web.config.mts` | `apps/web` | **55 / 52 / 54 / 56** (55.8 / 52.3 / 54.1 / 56.5) |
+| Config                  | Covers                     | Floor (measured)                                  |
+| ----------------------- | -------------------------- | ------------------------------------------------- |
+| `vitest.config.mts`     | `apps/api` + `packages/**` | **88 / 80 / 88 / 91** (89.6 / 82.0 / 89.7 / 92.1) |
+| `vitest.web.config.mts` | `apps/web`                 | **55 / 52 / 54 / 56** (55.8 / 52.3 / 54.1 / 56.5) |
 
 Never lower a threshold to make CI pass — raise it as coverage grows.
 
 The SPA is a separate gate, and a separate config file rather than a Vitest `projects` entry: with one config the SPA suites ran under `node` and the worker suites under `jsdom` in the same pass, so a test could pass in one environment and fail in the other with neither run noticing. The two partition the suite by filename — every SPA suite is named `web-*` — and the router config excludes that glob explicitly, because a pattern that silently matches nothing drops half the suite without a word.
 
-Both use `coverage.all: true`. Without it the v8 provider reports only modules a test happened to import, so an untested component is *absent* rather than counted as zero: this tree read 83% before the flag and 56% after, and 83% was the lie. The SPA also runs on `pool: 'threads'` — a forked worker per file is the shape that exhausts a constrained machine, at which point the run dies partway with a bare "Worker exited unexpectedly" and no failing test.
+Both use `coverage.all: true`. Without it the v8 provider reports only modules a test happened to import, so an untested component is _absent_ rather than counted as zero: this tree read 83% before the flag and 56% after, and 83% was the lie. The SPA also runs on `pool: 'threads'` — a forked worker per file is the shape that exhausts a constrained machine, at which point the run dies partway with a bare "Worker exited unexpectedly" and no failing test.
 
 Exclusions: `**/*.test.{ts,tsx}`, `**/*.d.ts`, `**/index.ts`, `**/types.d.ts`, `**/model/**`, plus the build-generated `apps/api/src/generated/**` blob, type-only modules (`D1Types`, `ServiceEnv`, `env.d.ts`), and re-export barrels (`dao/identity.ts`, `dao/router.ts`) — none of which have runtime behavior to exercise.
 
@@ -24,12 +24,13 @@ Integration in `test/integration/` uses `@cloudflare/vitest-pool-workers` and co
 | Suite                                         | Covers                                                                                                                    |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `test/config.test.ts`                         | `EnvParser`, `RouterLimits`, `AuthConfig` environment gating, `AppConfiguration.validate()`                               |
-| `test/errors.test.ts`                         | Every error class's status/type/message, `ErrorMapper` masking, `toServiceStatus`                                         |
+| `test/errors.test.ts`                         | Every error class's status/type/message (the wire contract the SPA branches on)                                           |
 | `test/kv.test.ts`                             | Key construction, TTL clamping, fail-soft reads/writes, paginated purge                                                   |
 | `test/di.test.ts`                             | `Container` memoization/disposal/child scopes, `memoizeAsync` non-caching of rejections, request-scope plumbing           |
 | `test/backend-data.test.ts`                   | `isD1ErrorRetryable` precedence, `isMissingSchemaError`, `executeD1WithRetry` backoff, `buildSetClause` ordering          |
 | `test/middleware.test.ts`                     | `securityHeaders`, `rateLimit` (registration validation, buckets, fail-open, map bound), `clientIp` trust order           |
-| `test/auth.test.ts`                           | `AccessAuthService` strategy chain and the bypass allow-list, `verifyAccessJwt` failure modes                             |
+| `test/auth.test.ts`                           | Access JWT verification, the bypass allow-list and account resolution through the whole worker, with forged signed tokens |
+| `test/dav-planes.test.ts`                     | The guards each plane keeps or loses, the router `Origin` on backend mutations, log redaction, SSRF hygiene               |
 | `test/proxy-helpers.test.ts`                  | Header allowlists, `Destination` rewrite, byte-preserving query strip, `resolveBackend`, probe classification and fan-out |
 | `test/api-routes.test.ts`                     | `/user/*` route layer over a SQL-faithful D1 double                                                                       |
 | `test/user-service.test.ts`                   | Email normalization parity between `upsertUser` and `getProfileByEmail`                                                   |
@@ -49,3 +50,5 @@ Integration in `test/integration/` uses `@cloudflare/vitest-pool-workers` and co
 - **Watch for clock and boundary sensitivity.** A formatter that floors a millisecond difference can be off by one on a bucket edge; assert the unit or a range, and confirm an apparent off-by-one is not a real bug before changing product code.
 - Access auth: stub env (`DEV_AUTH_EMAIL`/`DEMO_MODE` with `ENVIRONMENT` in the allow-list); never trust `Cf-Access-Authenticated-User-Email`.
 - Integration: `test/integration/vitest.config.mts` + `wrangler.test.jsonc` pool, `__INTEGRATION_MIGRATIONS__` (a per-file map, so a test can apply a prefix and seed before the rest); `helpers/setup.ts` (`setupIntegrationTest`/`ensureUser`/`seedBackend`) + `helpers/migrations.ts` (`splitSql`, `applyMigrations`/`UpTo`/`After`). Migrations are tracked per file because `ALTER TABLE ... ADD COLUMN` is not re-runnable and the D1 database is shared across a test file.
+
+`test/helpers/routerHarness.ts` + `test/helpers/sqliteD1.ts`: the `/user/*` suites drive the real worker against SQLite (`node:sqlite`) with the real migrations, shaped the way the SPA sends a request (same-origin `Origin`, JSON). Do not hand-interpret SQL in a double.

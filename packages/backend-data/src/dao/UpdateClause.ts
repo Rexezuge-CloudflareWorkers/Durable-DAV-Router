@@ -1,11 +1,11 @@
 /**
- * Pure `UPDATE ... SET` clause builder (Specification pattern).
- *
- * Callers build the (already-validated, literal-column) assignment list
- * with their own conditionals — including boolean-to-`1`/`0` mapping — and
- * this helper owns the single string-join + value-ordering rule.
- * Columns must be code literals, never user input.
- */
+Pure `UPDATE ... SET` clause builder (Specification pattern).
+
+Callers build the (already-validated, literal-column) assignment list
+with their own conditionals — including boolean-to-`1`/`0` mapping — and
+this helper owns the single string-join + value-ordering rule.
+Columns must be code literals, never user input.
+*/
 interface SetAssignment {
   column: string;
   value: unknown;

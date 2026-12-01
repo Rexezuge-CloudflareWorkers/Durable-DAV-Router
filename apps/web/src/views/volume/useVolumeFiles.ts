@@ -6,9 +6,9 @@ import { listDirectory } from '../../services/davClient';
 import { pageCountFor } from '../../lib/davPage';
 
 /**
- * Server-authoritative paging state. `total` is null when the backend does not
- * page, which is what leaves the view showing the full unpaged listing.
- */
+Server-authoritative paging state. `total` is null when the backend does not
+page, which is what leaves the view showing the full unpaged listing.
+*/
 interface Paging {
   page: number;
   pageCount: number;
@@ -21,23 +21,23 @@ const UNPAGED: Paging = { page: 1, pageCount: 1, total: null, paged: false };
 type Status = 'loading' | 'ready' | 'missing';
 
 /**
- * Data-fetching slice for the file browser.
- *
- * `VolumeView` mixed routing, fetching and mutations; isolating the query keeps
- * the view a thin composition root like `SpaApp`.
- *
- * The reset-to-loading on every fetch is deliberate and was a bug once: navigating
- * to another folder re-ran the effect while `status` was still `ready`, so the
- * *previous* folder's rows stayed on screen until the new PROPFIND resolved. The
- * rows are cleared too, not just the status — `VolumeFileList` gates its
- * not-found state on `entries.length === 0`, so a *failed* PROPFIND used to leave
- * `status: 'missing'` alongside the old rows and render them under the new
- * breadcrumb, as though they lived in the folder that had just failed to load.
- *
- * `authorized` is deliberately not a dependency: it is not read here, and
- * including it fired the effect twice per cold load — once speculatively while
- * auth was resolving and once after — for an identical request.
- */
+Data-fetching slice for the file browser.
+
+`VolumeView` mixed routing, fetching and mutations; isolating the query keeps
+the view a thin composition root like `SpaApp`.
+
+The reset-to-loading on every fetch is deliberate and was a bug once: navigating
+to another folder re-ran the effect while `status` was still `ready`, so the
+*previous* folder's rows stayed on screen until the new PROPFIND resolved. The
+rows are cleared too, not just the status — `VolumeFileList` gates its
+not-found state on `entries.length === 0`, so a *failed* PROPFIND used to leave
+`status: 'missing'` alongside the old rows and render them under the new
+breadcrumb, as though they lived in the folder that had just failed to load.
+
+`authorized` is deliberately not a dependency: it is not read here, and
+including it fired the effect twice per cold load — once speculatively while
+auth was resolving and once after — for an identical request.
+*/
 function useVolumeFiles(
   owner: string,
   volume: string,
@@ -61,7 +61,7 @@ function useVolumeFiles(
       setEntries([]);
       setPaging(UNPAGED);
       try {
-        const rows = await listDirectory(owner, volume, path, backend, { page: requestedPage, limit: pageSize });
+        const rows = await listDirectory(owner, volume, path, { backend, page: { page: requestedPage, limit: pageSize } });
         if (cancelled) return;
         setEntries(rows.entries);
         setPaging({

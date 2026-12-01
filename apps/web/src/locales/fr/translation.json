@@ -206,7 +206,6 @@
     "failedToUpdateCredential": "Échec de la mise à jour de l'identifiant.",
     "failedToUpdateVolume": "Échec de la mise à jour du bucket.",
     "failedToUpload": "Échec du téléversement du fichier.",
-    "languageLoadFailed": "Impossible de charger la langue.",
     "languageSaveFailed": "Impossible d'enregistrer la langue.",
     "pageNotFound": "Page introuvable",
     "pageNotFoundDescription": "La page demandée n'existe pas.",
@@ -218,7 +217,10 @@
     "failedToRunReplication": "Échec du lancement de la synchronisation.",
     "failedToDeleteReplication": "Échec du retrait de la réplication.",
     "failedToResolveConflict": "Échec du marquage comme résolu.",
-    "failedToLoadReplicationDecisions": "Échec du chargement des décisions."
+    "failedToLoadReplicationDecisions": "Échec du chargement des décisions.",
+    "sessionLoadFailedTitle": "Impossible de charger votre compte",
+    "sessionLoadFailed": "Nous n'avons pas pu vérifier votre session. Veuillez réessayer.",
+    "sessionRetry": "Réessayer"
   },
   "backends": {
     "add": "Ajouter un backend",

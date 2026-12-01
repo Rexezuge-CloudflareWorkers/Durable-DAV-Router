@@ -1,22 +1,23 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { DurableDavRouterWorker } from '../apps/api/src/workers/DurableDavRouterWorker';
 import { SPA_HTML } from '../apps/api/src/generated/spa-shell';
-import { resetRateLimitForTests } from '../apps/api/src/middleware/rateLimit';
+import { resetRateLimitForTests } from '@rexezuge/http/testing';
+import { fakeDb } from './helpers/routerHarness';
 
 type Fetchable = { fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> };
 
 const worker = (): Fetchable => new DurableDavRouterWorker() as unknown as Fetchable;
 
 /**
- * A D1 binding with no rows.
- *
- * This was `{}`, which is not a database: reaching it produced
- * `this.database.prepare is not a function`, and the WebDAV proxy swallowed that
- * `TypeError` into an empty result set — so the "no backend for this owner"
- * answer these tests assert was, in the fixture, actually an *unavailable
- * database* reading as "not found". Now that a fault propagates, a faithful
- * empty result is modelled instead, which is what the assertions mean.
- */
+A D1 binding with no rows.
+
+This was `{}`, which is not a database: reaching it produced
+`this.database.prepare is not a function`, and the WebDAV proxy swallowed that
+`TypeError` into an empty result set — so the "no backend for this owner"
+answer these tests assert was, in the fixture, actually an *unavailable
+database* reading as "not found". Now that a fault propagates, a faithful
+empty result is modelled instead, which is what the assertions mean.
+*/
 const emptyDb = {
   prepare: () => ({
     bind: () => ({
@@ -35,7 +36,7 @@ const ENV = {
   POLICY_AUD: '',
 };
 
-const ctx = () => ({ waitUntil: (p: Promise<unknown>) => void p, passThroughOnException: () => undefined });
+const ctx = () => ({ waitUntil: (p: Promise<unknown>) => void p, passThroughOnException: () => {} });
 
 const call = (w: Fetchable, path: string, init?: RequestInit) =>
   w.fetch(new Request(`https://router.example.com${path}`, init), ENV, ctx());
@@ -86,9 +87,19 @@ describe('worker bootstrap', () => {
     expect(res.status).toBe(404);
   });
 
-  it('serves the OpenAPI document at /docs', async () => {
-    const res = await call(worker(), '/docs');
-    expect(res.status).toBe(200);
+  it('serves the OpenAPI document to a signed-in caller only', async () => {
+    // The document describes the management surface, which is no more public than that surface.
+    const { db } = fakeDb();
+    const signedIn = await worker().fetch(new Request('https://router.example.com/docs'), { ...ENV, DB: db }, ctx());
+    expect(signedIn.status).toBe(200);
+    const spec = await worker().fetch(new Request('https://router.example.com/openapi.json'), { ...ENV, DB: db }, ctx());
+    expect(spec.status).toBe(200);
+    expect(Object.keys(((await spec.json()) as { paths: object }).paths)).toEqual(expect.arrayContaining(['/user/me', '/user/backends']));
+    const anonymousEnv = { ...ENV, DEV_AUTH_EMAIL: undefined, DB: db };
+    for (const path of ['/docs', '/openapi.json']) {
+      const anonymous = await worker().fetch(new Request(`https://router.example.com${path}`), anonymousEnv, ctx());
+      expect(anonymous.status, path).toBe(401);
+    }
   });
 
   it('404s an unknown API path', async () => {
@@ -101,25 +112,25 @@ describe('configuration validation runs once per isolate', () => {
   it('logs a warning for a malformed numeric var', async () => {
     // A bad numeric var silently becomes its default at request time, so the
     // only chance to report it is at startup.
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const w = new DurableDavRouterWorker() as unknown as { onRequest: (r: Request, e: unknown, c: unknown) => Promise<Response> };
     await withConfigProbe(w).onRequest(new Request('https://router.example.com/health'), { ...ENV, MAX_BACKENDS_PER_USER: 'lots' }, ctx());
     const first = spy.mock.calls.length;
-    expect(spy.mock.calls.some((c) => String(c[0]).includes('MAX_BACKENDS_PER_USER'))).toBe(true);
+    expect(spy.mock.calls.some((c) => JSON.stringify(c).includes('MAX_BACKENDS_PER_USER'))).toBe(true);
     await withConfigProbe(w).onRequest(new Request('https://router.example.com/health'), { ...ENV, MAX_BACKENDS_PER_USER: 'lots' }, ctx());
     // Validated once, not per request: a per-request log would be noise and cost.
     expect(spy.mock.calls).toHaveLength(first);
   });
 
   it('says nothing for a clean configuration', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const w = new DurableDavRouterWorker() as unknown as { onRequest: (r: Request, e: unknown, c: unknown) => Promise<Response> };
     await withConfigProbe(w).onRequest(new Request('https://router.example.com/health'), ENV, ctx());
-    expect(spy.mock.calls.filter((c) => String(c[0]).includes('[config]'))).toHaveLength(0);
+    expect(spy.mock.calls.filter((c) => JSON.stringify(c).includes('config'))).toHaveLength(0);
   });
 
   it('never fails a request because validation threw', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const w = new DurableDavRouterWorker() as unknown as { onRequest: (r: Request, e: unknown, c: unknown) => Promise<Response> };
     // A hostile env shape (a getter that throws) must not take the worker down.
     const hostile = {
@@ -139,7 +150,7 @@ describe('uncaught errors', () => {
     // Auth has to succeed first, so the bypass env is used and the failure is
     // injected at the D1 layer the route actually reads. The thrown text names a
     // secret, so it must not reach the client.
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const w = worker();
     const explodingDb = {
       prepare: () => ({
@@ -160,10 +171,15 @@ describe('uncaught errors', () => {
       const res = await w.fetch(new Request('https://router.example.com/user/backends'), { ...ENV, DB: explodingDb }, ctx());
       expect(res.status).toBe(500);
       const text = await res.text();
-      expect(text).toMatch(/InternalServerError/);
+      // The kit's taxonomy name for a failed D1 read, with the kit's masked message: no driver text.
+      expect(text).toMatch(/"Type":"DatabaseError"/);
+      expect(text).toContain('The server encountered an internal error');
       expect(text).not.toMatch(/secret token/);
-      // The cause is still recorded server-side, so the failure stays diagnosable.
-      expect(spy.mock.calls.some((c) => JSON.stringify(c).includes('secret token'))).toBe(true);
+      // Diagnosable without leaking: the log line names the class, status and route, and never the caught value, its
+      // message or its stack (the driver text above names a secret).
+      const logged = JSON.stringify(spy.mock.calls);
+      expect(logged).toContain('DatabaseError');
+      expect(logged).not.toContain('secret token');
     } finally {
       spy.mockRestore();
     }
@@ -171,40 +187,55 @@ describe('uncaught errors', () => {
 });
 
 describe('rate limiting is wired into the app', () => {
-  it('applies a bucket to /user/me', async () => {
-    // `registerRateLimits` had no call site, so no route was limited at all.
-    // `/user/me` 401s in this env (TEAM_DOMAIN unset, bypass refused), which is
-    // still a request the bucket must count.
+  const asUser = async (w: Fetchable, db: unknown, email: string) =>
+    w.fetch(new Request('https://router.example.com/user/me'), { ...ENV, DB: db, DEV_AUTH_EMAIL: email }, ctx());
+
+  it('applies a per-account bucket to /user/me', async () => {
     const w = worker();
+    const { db } = fakeDb();
     const statuses: number[] = [];
-    for (let i = 0; i < 130; i += 1) {
-      const res = await call(w, '/user/me', { headers: { 'CF-Connecting-IP': '203.0.113.5' } });
-      statuses.push(res.status);
-    }
+    for (let i = 0; i < 130; i += 1) statuses.push((await asUser(w, db, 'test@example.com')).status);
     expect(statuses).toContain(429);
   });
 
   it('reports a Retry-After so a client knows when to come back', async () => {
     const w = worker();
+    const { db } = fakeDb();
     let limited: Response | undefined;
     for (let i = 0; i < 130; i += 1) {
-      const res = await call(w, '/user/me', { headers: { 'CF-Connecting-IP': '203.0.113.6' } });
+      const res = await asUser(w, db, 'test@example.com');
       if (res.status === 429) {
         limited = res;
         break;
       }
     }
     expect(limited?.headers.get('Retry-After')).toMatch(/^\d+$/);
+    expect(await limited?.json()).toMatchObject({ Exception: { Type: 'RateLimited' } });
   });
 
-  it('gives a different caller its own budget', async () => {
+  it('gives a different account its own budget', async () => {
     const w = worker();
-    for (let i = 0; i < 130; i += 1) await call(w, '/user/me', { headers: { 'CF-Connecting-IP': '203.0.113.7' } });
-    // A second IP must not inherit the first one's exhaustion. 200 or 401 both
-    // prove the request got through: the dev-bypass identity in this env is not
-    // usable here because `TEAM_DOMAIN` is unset, so /user/me legitimately 401s.
-    const res = await call(w, '/user/me', { headers: { 'CF-Connecting-IP': '203.0.113.8' } });
-    expect(res.status).not.toBe(429);
+    const { db } = fakeDb();
+    for (let i = 0; i < 130; i += 1) await asUser(w, db, 'test@example.com');
+    expect((await asUser(w, db, 'other@example.com')).status).toBe(200);
+  });
+
+  it('throttles the anonymous WebDAV plane per connecting address, before authentication, as DAV:error XML', async () => {
+    const w = worker();
+    const statuses: number[] = [];
+    let limited: Response | undefined;
+    for (let i = 0; i < 610; i += 1) {
+      const res = await call(w, '/owner/volume/file.txt', { headers: { 'CF-Connecting-IP': '203.0.113.5' } });
+      statuses.push(res.status);
+      if (res.status === 429) limited ??= res;
+    }
+    expect(statuses).toContain(429);
+    expect(limited?.headers.get('Retry-After')).toMatch(/^\d+$/);
+    expect(limited?.headers.get('Content-Type')).toMatch(/^application\/xml/);
+    expect(await limited?.text()).toContain('<D:error xmlns:D="DAV:">');
+    // Another address is untouched.
+    const other = await call(w, '/owner/volume/file.txt', { headers: { 'CF-Connecting-IP': '203.0.113.6' } });
+    expect(other.status).not.toBe(429);
   });
 
   it('does not limit the health endpoint', async () => {
@@ -269,7 +300,7 @@ describe('AbstractEntrypointWorker contract', () => {
         return Promise.reject(new Error('boom'));
       }
     }
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const res = await (new Boom() as unknown as Fetchable).fetch(new Request('https://router.example.com/x'), ENV, ctx());
       expect(res.status).toBe(500);

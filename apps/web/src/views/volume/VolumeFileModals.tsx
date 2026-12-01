@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { DavEntry } from '../../types';
-import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Input';
 import { ModalShell, ModalHeader, ModalBody } from '../../components/modals/ModalShell';
-import { ConfirmDeleteModal } from '@rexezuge/web';
+import { ConfirmDeleteModal, Button, Input } from '@rexezuge/web';
 
 function VolumeFileModals({
   busy,
@@ -85,7 +83,12 @@ function VolumeFileModals({
         />
       )}
       {preview && (
-        <ModalShell onClose={onClosePreview} widthClass="w-full max-w-2xl max-h-[82vh] overflow-hidden mx-4" ariaLabel={preview.entry.name} closeLabel={t('common.close', 'Close')}>
+        <ModalShell
+          onClose={onClosePreview}
+          widthClass="w-full max-w-2xl max-h-[82vh] overflow-hidden mx-4"
+          ariaLabel={preview.entry.name}
+          closeLabel={t('common.close', 'Close')}
+        >
           <ModalHeader title={preview.entry.name} />
           <ModalBody>
             {preview.text === null ? (
