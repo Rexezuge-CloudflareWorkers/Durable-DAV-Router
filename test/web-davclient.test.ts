@@ -158,7 +158,7 @@ describe('listDirectory', () => {
   });
 
   it('carries the ?backend= selector on a read', async () => {
-    const call = await capture(prefixedBody(''), () => listDirectory(OWNER, VOLUME, '', 'office'));
+    const call = await capture(prefixedBody(''), () => listDirectory(OWNER, VOLUME, '', { backend: 'office' }));
     expect(call.url).toBe(`${FILES}/?backend=office`);
   });
 
@@ -167,14 +167,18 @@ describe('listDirectory', () => {
   these read `.entries`.
   */
   it('appends paging parameters without a selector', async () => {
-    const call = await capture(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 2, limit: 50 }));
+    const call = await capture(prefixedBody('photos'), () =>
+      listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 2, limit: 50 } }),
+    );
     expect(call.url).toBe(`${FILES}/photos?page=2&limit=50`);
   });
 
   it('joins paging parameters onto an existing ?backend= selector with &', async () => {
     // Two `?` would silently drop the paging parameters, and the symptom would
     // be a pager that never advances past page 1.
-    const call = await capture(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', 'office', { page: 3, limit: 100 }));
+    const call = await capture(prefixedBody('photos'), () =>
+      listDirectory(OWNER, VOLUME, 'photos', { backend: 'office', page: { page: 3, limit: 100 } }),
+    );
     expect(call.url).toBe(`${FILES}/photos?backend=office&page=3&limit=100`);
   });
 
@@ -188,7 +192,7 @@ describe('listDirectory', () => {
   it('reports the paging metadata the backend returned', async () => {
     const { result } = await withFetch(
       prefixedBody('photos'),
-      () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 2, limit: 50 }),
+      () => listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 2, limit: 50 } }),
       207,
       {
         'X-Dav-Page-Count': '12431',
@@ -205,7 +209,9 @@ describe('listDirectory', () => {
   silently assuming it is page 1 of many.
   */
   it('reports an unpaged listing when the backend omits the paging headers', async () => {
-    const { result } = await withFetch(prefixedBody('photos'), () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 2, limit: 50 }));
+    const { result } = await withFetch(prefixedBody('photos'), () =>
+      listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 2, limit: 50 } }),
+    );
     expect(result.paged).toBe(false);
     expect(result.total).toBeNull();
     expect(result.entries).toMatchObject([{ name: 'notes.txt', path: 'photos/notes.txt' }]);
@@ -216,7 +222,7 @@ describe('listDirectory', () => {
     // page so the address bar agrees with the rows on screen.
     const { result } = await withFetch(
       prefixedBody('photos'),
-      () => listDirectory(OWNER, VOLUME, 'photos', null, { page: 99, limit: 50 }),
+      () => listDirectory(OWNER, VOLUME, 'photos', { backend: null, page: { page: 99, limit: 50 } }),
       207,
       {
         'X-Dav-Page-Count': '12',

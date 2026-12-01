@@ -22,9 +22,9 @@ interface SpaViewRouterProps {
 }
 
 /**
- * Route switch extracted from `SpaApp` so the shell stays a thin composition
- * root. Props are the already-composed hook slices; no data fetching here.
- */
+Route switch extracted from `SpaApp` so the shell stays a thin composition
+root. Props are the already-composed hook slices; no data fetching here.
+*/
 /**
 `VolumeView`'s tri-state: `null` while the session is unknown, which includes
 a failed `/user/me` — the volume still renders with public data.

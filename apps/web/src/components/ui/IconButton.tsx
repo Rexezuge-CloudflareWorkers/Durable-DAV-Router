@@ -1,12 +1,12 @@
 import { cn } from '@rexezuge/web';
 
 /**
- * An icon-only button.
- *
- * `label` is required rather than optional: an icon alone has no accessible
- * name, so every call site has to say what the control does. The visible
- * tooltip is the same string, which keeps the two from drifting.
- */
+An icon-only button.
+
+`label` is required rather than optional: an icon alone has no accessible
+name, so every call site has to say what the control does. The visible
+tooltip is the same string, which keeps the two from drifting.
+*/
 export function IconButton({
   label,
   className,

@@ -19,29 +19,29 @@ import { VolumeReplicationDecisions } from './VolumeReplicationDecisions';
 import { RefreshButton, ConfirmDeleteModal, Card, CardHeader, CardTitle } from '@rexezuge/web';
 
 /**
- * Per-bucket replication targets.
- *
- * A composer: it owns the fetching, the mutation calls, and which row is
- * expanded. The three presentational pieces are separate components because the
- * three things a user does here — read a target's state, add one, reconcile a
- * decision — have genuinely different concerns and different failure modes.
- *
- * ## Why "Sync now" reports "started"
- *
- * The backend detaches the slice into `waitUntil` and answers `202`. That is not
- * an optimisation: a slice runs for tens of seconds, and a client timeout would
- * look like a failed sync that had in fact succeeded. The notice says so
- * explicitly rather than leaving the user wondering whether anything happened.
- *
- * ## Nothing here is the router's
- *
- * Every call rides the `/user/volumes/:owner/:volume/*` wildcard, which forwards
- * the path and body verbatim. No target, credential, decision or schedule is
- * modelled, stored or enforced by the router — including the `mode` dropdown,
- * whose three values are the backend's conflict policy and the backend's to
- * interpret. The one judgement made locally is the `supported: false` branch,
- * and it is a statement about the backend, not about the bucket.
- */
+Per-bucket replication targets.
+
+A composer: it owns the fetching, the mutation calls, and which row is
+expanded. The three presentational pieces are separate components because the
+three things a user does here — read a target's state, add one, reconcile a
+decision — have genuinely different concerns and different failure modes.
+
+## Why "Sync now" reports "started"
+
+The backend detaches the slice into `waitUntil` and answers `202`. That is not
+an optimisation: a slice runs for tens of seconds, and a client timeout would
+look like a failed sync that had in fact succeeded. The notice says so
+explicitly rather than leaving the user wondering whether anything happened.
+
+## Nothing here is the router's
+
+Every call rides the `/user/volumes/:owner/:volume/*` wildcard, which forwards
+the path and body verbatim. No target, credential, decision or schedule is
+modelled, stored or enforced by the router — including the `mode` dropdown,
+whose three values are the backend's conflict policy and the backend's to
+interpret. The one judgement made locally is the `supported: false` branch,
+and it is a statement about the backend, not about the bucket.
+*/
 export function VolumeReplicationCard({
   owner,
   volume,
@@ -55,20 +55,20 @@ export function VolumeReplicationCard({
 }) {
   const { t } = useTranslation();
   /**
-   * Which target the decision list belongs to.
-   *
-   * Tracked rather than carried on each conflict, because the backend's conflict
-   * projection has no `replicationId` — the resolve route needs the pair, and
-   * inferring it from list order would be a guess.
-   */
+  Which target the decision list belongs to.
+  
+  Tracked rather than carried on each conflict, because the backend's conflict
+  projection has no `replicationId` — the resolve route needs the pair, and
+  inferring it from list order would be a guess.
+  */
   const [conflicts, setConflicts] = useState<ReplicationConflict[]>([]);
   const [conflictsFor, setConflictsFor] = useState<string | null>(null);
   /**
-   * Which row is mid-request.
-   *
-   * A row id rather than one boolean: a slice runs for tens of seconds, and a
-   * global flag would grey out every other target's controls for the duration.
-   */
+  Which row is mid-request.
+  
+  A row id rather than one boolean: a slice runs for tens of seconds, and a
+  global flag would grey out every other target's controls for the duration.
+  */
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BucketReplication | null>(null);
 
@@ -87,13 +87,13 @@ export function VolumeReplicationCard({
   const intervals = support?.supported === true ? support.allowedIntervals : [];
 
   /**
-   * A decision list that failed to load must not leave the panel up: an empty one
-   * would read as "nothing to reconcile", which is a claim about the target's
-   * audit trail that was never actually verified. So the panel closes, and the
-   * failure is reported rather than swallowed — a catch that only cleared state
-   * left the owner clicking "Show Decisions" again against a target that was
-   * already refusing, with nothing anywhere to say why.
-   */
+  A decision list that failed to load must not leave the panel up: an empty one
+  would read as "nothing to reconcile", which is a claim about the target's
+  audit trail that was never actually verified. So the panel closes, and the
+  failure is reported rather than swallowed — a catch that only cleared state
+  left the owner clicking "Show Decisions" again against a target that was
+  already refusing, with nothing anywhere to say why.
+  */
   const loadConflicts = useCallback(
     async (replicationId: string) => {
       try {

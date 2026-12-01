@@ -74,25 +74,25 @@ function splitResponses(xml: string): string[] {
 }
 
 /**
- * Parses an RFC 4918 `207 multistatus` body into directory entries.
- * Namespace-prefix agnostic (`D:`, `d:`, or none) so it stays robust across
- * server renderers.
- *
- * `volumePrefix` is the volume's public base (`/<owner>/<volume>`) as it appears
- * in the hrefs of the backend this router fronts. RFC 4918 §8.3 requires every
- * `DAV:href` to be a URI reference that resolves against the *request* URL, and
- * the request URL here is the backend's own browser plane
- * (`/user/volumes/<owner>/<volume>/files/…`), so hrefs arrive carrying the whole
- * base. The router forwards upstream 207 bodies verbatim
- * (`RouterDavProxyRoutes` returns `upstream.body` untouched), so nothing strips
- * it on the way through. It is stripped here to recover the volume-relative
- * path the UI works in — without that, the volume root's own `<response>` is
- * never recognised as the self-response, every path carries the base twice, and
- * each follow-up request lands outside the volume.
- *
- * The parser still tolerates hrefs *without* the prefix, so it keeps working
- * against a backend that predates the §8.3 change.
- */
+Parses an RFC 4918 `207 multistatus` body into directory entries.
+Namespace-prefix agnostic (`D:`, `d:`, or none) so it stays robust across
+server renderers.
+
+`volumePrefix` is the volume's public base (`/<owner>/<volume>`) as it appears
+in the hrefs of the backend this router fronts. RFC 4918 §8.3 requires every
+`DAV:href` to be a URI reference that resolves against the *request* URL, and
+the request URL here is the backend's own browser plane
+(`/user/volumes/<owner>/<volume>/files/…`), so hrefs arrive carrying the whole
+base. The router forwards upstream 207 bodies verbatim
+(`RouterDavProxyRoutes` returns `upstream.body` untouched), so nothing strips
+it on the way through. It is stripped here to recover the volume-relative
+path the UI works in — without that, the volume root's own `<response>` is
+never recognised as the self-response, every path carries the base twice, and
+each follow-up request lands outside the volume.
+
+The parser still tolerates hrefs *without* the prefix, so it keeps working
+against a backend that predates the §8.3 change.
+*/
 export function parseMultistatus(xml: string, basePath: string, volumePrefix = ''): DavEntry[] {
   const normalizedBase = stripSlashes(basePath);
   const prefix = stripSlashes(volumePrefix);

@@ -19,21 +19,21 @@ import { VolumeFilePager } from './volume/VolumeFilePager';
 import { AppPage, RefreshButton } from '@rexezuge/web';
 
 /**
- * Normalise a `?path=` query value into a safe volume-relative path.
- *
- * `?path=` is user-supplied (share links, hand-edited URLs) and is fed straight
- * into `davClient.entryUrl`, so it must be validated here rather than trusted.
- * `stripSlashes` alone was not enough:
- *
- * - `encodeURIComponent` does not encode `.`, so `..` segments survived into
- *   the request URL and the browser normalised them out of the volume base —
- *   `?path=../../admin` issued a request to `/user/volumes/o/admin`.
- * - Empty segments (`a//b`) produce a guaranteed 400 from the server's
- *   `isValidInnerPath`.
- *
- * Anything that is not a plain non-empty, non-dot segment is dropped, so the
- * worst case is that the path silently becomes the volume root.
- */
+Normalise a `?path=` query value into a safe volume-relative path.
+
+`?path=` is user-supplied (share links, hand-edited URLs) and is fed straight
+into `davClient.entryUrl`, so it must be validated here rather than trusted.
+`stripSlashes` alone was not enough:
+
+- `encodeURIComponent` does not encode `.`, so `..` segments survived into
+  the request URL and the browser normalised them out of the volume base —
+  `?path=../../admin` issued a request to `/user/volumes/o/admin`.
+- Empty segments (`a//b`) produce a guaranteed 400 from the server's
+  `isValidInnerPath`.
+
+Anything that is not a plain non-empty, non-dot segment is dropped, so the
+worst case is that the path silently becomes the volume root.
+*/
 function cleanPath(raw: string | null): string {
   const segments = stripSlashes(raw ?? '')
     .split('/')

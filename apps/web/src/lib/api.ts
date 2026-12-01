@@ -2,9 +2,9 @@ import { ServiceError } from '@rexezuge/errors';
 import { serviceErrorFromResponse } from '@rexezuge/web';
 
 /**
- * The server's `Exception.Type` a failure carried, or `null` for anything that is not an API failure. The kit's client,
- * the contract client and `readDav` all reject with a `ServiceError`, so one reader answers for every call.
- */
+The server's `Exception.Type` a failure carried, or `null` for anything that is not an API failure. The kit's client,
+the contract client and `readDav` all reject with a `ServiceError`, so one reader answers for every call.
+*/
 function getBackendErrorType(error: unknown): string | null {
   return error instanceof ServiceError ? error.type || null : null;
 }
@@ -23,9 +23,9 @@ function getBackendErrorStatus(error: unknown): number | null {
 }
 
 /**
- * Read a WebDAV response as text. A `207` is a success (and may carry per-resource failures in its body); any other
- * non-2xx rejects with the kit's `ServiceError`, decoded from the `{ Exception }` envelope, the legacy shapes, or plain text.
- */
+Read a WebDAV response as text. A `207` is a success (and may carry per-resource failures in its body); any other
+non-2xx rejects with the kit's `ServiceError`, decoded from the `{ Exception }` envelope, the legacy shapes, or plain text.
+*/
 async function readDav(response: Response): Promise<string> {
   if (!response.ok && response.status !== 207) throw await serviceErrorFromResponse(response);
   return response.text();

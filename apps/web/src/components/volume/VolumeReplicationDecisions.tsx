@@ -3,25 +3,25 @@ import type { ReplicationConflict } from '../../types';
 import { Button } from '@rexezuge/web';
 
 /**
- * Who a decision favoured, in words.
- *
- * One helper because the two call sites below are the only place a `winner` is
- * turned into English, and a third would be a third place to get "remote" and
- * "this bucket" backwards.
- */
+Who a decision favoured, in words.
+
+One helper because the two call sites below are the only place a `winner` is
+turned into English, and a third would be a third place to get "remote" and
+"this bucket" backwards.
+*/
 function winnerLabel(t: (key: string, fallback: string) => string, winner: ReplicationConflict['winner']): string {
   return winner === 'local' ? t('replication.thisBucket', 'This Bucket') : t('replication.remote', 'Remote');
 }
 
 /**
- * The recorded decisions for one target.
- *
- * Both `conflict` and `deletion` rows appear, and that is the point: a two-way
- * sync that deletes on both sides is the most dangerous thing this codebase does,
- * and once a deletion has propagated there is no undo. Recording every one turns
- * "the file is gone" from an archaeology problem into a lookup, and it is the
- * only place a user learns that a conflict copy exists at all.
- */
+The recorded decisions for one target.
+
+Both `conflict` and `deletion` rows appear, and that is the point: a two-way
+sync that deletes on both sides is the most dangerous thing this codebase does,
+and once a deletion has propagated there is no undo. Recording every one turns
+"the file is gone" from an archaeology problem into a lookup, and it is the
+only place a user learns that a conflict copy exists at all.
+*/
 export function VolumeReplicationDecisions({
   conflicts,
   onResolve,

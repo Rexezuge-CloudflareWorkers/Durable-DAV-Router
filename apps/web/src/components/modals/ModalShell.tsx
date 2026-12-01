@@ -4,15 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { ModalShell as KitModalShell } from '@rexezuge/web';
 
 /**
- * The app's modal.
- *
- * `@rexezuge/web`'s `ModalShell` closes on Escape but does not move focus into
- * the dialog, keep Tab inside it, or give focus back on close — so a keyboard
- * user opened a dialog and kept tabbing through the page behind it. This wraps
- * that primitive rather than replacing it, so the portal, backdrop, entrance
- * animation and close control stay shared (and the build gate that proves the
- * kit is being styled keeps meaning something).
- */
+The app's modal.
+
+`@rexezuge/web`'s `ModalShell` closes on Escape but does not move focus into
+the dialog, keep Tab inside it, or give focus back on close — so a keyboard
+user opened a dialog and kept tabbing through the page behind it. This wraps
+that primitive rather than replacing it, so the portal, backdrop, entrance
+animation and close control stay shared (and the build gate that proves the
+kit is being styled keeps meaning something).
+*/
 export function ModalShell({ children, closeLabel, ...props }: React.ComponentProps<typeof KitModalShell>) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);

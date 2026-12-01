@@ -6,24 +6,24 @@ import { updateVolume } from '../../services/volumeService';
 import { Button, Card, CardHeader, CardTitle, Label, Select } from '@rexezuge/web';
 
 /**
- * Per-bucket `DAV:href` anchoring, owned by the backend.
- *
- * The default (`base`) is what RFC 4918 §8.3 requires: every `DAV:href` is a
- * URI reference that resolves against the request URL, so it carries the
- * `/owner/volume` base. `root` is the escape hatch for clients that instead
- * expect the volume root at `/` — they will not be argued out of it, and they
- * 404 on every entry without it.
- *
- * The router adds nothing to this: 207 bodies are forwarded verbatim and the
- * mode rides through on the proxied `/user/volumes` JSON. That is why the
- * description says the change applies to the *bucket on the backend* — it also
- * changes what a client connecting straight to that backend sees, which is not
- * obvious from a control living in the router's settings tab.
- *
- * Not in the Danger Zone despite affecting client compatibility: it is
- * reversible, touches no data, and burying it next to "Delete Bucket" invites
- * the wrong click.
- */
+Per-bucket `DAV:href` anchoring, owned by the backend.
+
+The default (`base`) is what RFC 4918 §8.3 requires: every `DAV:href` is a
+URI reference that resolves against the request URL, so it carries the
+`/owner/volume` base. `root` is the escape hatch for clients that instead
+expect the volume root at `/` — they will not be argued out of it, and they
+404 on every entry without it.
+
+The router adds nothing to this: 207 bodies are forwarded verbatim and the
+mode rides through on the proxied `/user/volumes` JSON. That is why the
+description says the change applies to the *bucket on the backend* — it also
+changes what a client connecting straight to that backend sees, which is not
+obvious from a control living in the router's settings tab.
+
+Not in the Danger Zone despite affecting client compatibility: it is
+reversible, touches no data, and burying it next to "Delete Bucket" invites
+the wrong click.
+*/
 export function HrefPrefixModeCard({
   owner,
   volume,

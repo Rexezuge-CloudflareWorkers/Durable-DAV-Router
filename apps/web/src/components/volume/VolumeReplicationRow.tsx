@@ -64,13 +64,13 @@ function statusLabel(t: (key: string, fallback: string) => string, status: Statu
 }
 
 /**
- * One configured target, with its last run's outcome.
- *
- * Split out of the card so the card stays a composer. Every row explains *why* it
- * looks the way it does, because the alternative is a list of badges a user cannot
- * act on: an open pass means deletions are deliberately held back, and a run of
- * failures means the backend will probably auto-disable the target.
- */
+One configured target, with its last run's outcome.
+
+Split out of the card so the card stays a composer. Every row explains *why* it
+looks the way it does, because the alternative is a list of badges a user cannot
+act on: an open pass means deletions are deliberately held back, and a run of
+failures means the backend will probably auto-disable the target.
+*/
 export function VolumeReplicationRow({
   replication,
   busy,

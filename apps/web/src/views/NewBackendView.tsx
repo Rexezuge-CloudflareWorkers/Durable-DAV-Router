@@ -19,11 +19,11 @@ export function NewBackendView({ showNotice }: { showNotice: (kind: 'success' | 
   const [saving, setSaving] = useState(false);
 
   /**
-   * Existing backends are the candidate parents for the new one. Only live
-   * backends are offered: the service rejects a replica of a replica so the UI
-   * must not invite that choice. A failed load still leaves "Live Backend"
-   * usable — grouping is optional and purely presentational.
-   */
+  Existing backends are the candidate parents for the new one. Only live
+  backends are offered: the service rejects a replica of a replica so the UI
+  must not invite that choice. A failed load still leaves "Live Backend"
+  usable — grouping is optional and purely presentational.
+  */
   const { data: backends } = useAsyncLoad(listBackends, {
     onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadBackends', 'Failed To Load Backends.')),
   });

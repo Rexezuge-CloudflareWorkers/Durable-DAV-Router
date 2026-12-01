@@ -22,25 +22,25 @@ export function NewVolumeView({ showNotice }: { showNotice: (kind: 'success' | '
   const [saving, setSaving] = useState(false);
 
   /**
-   * The backend list, and with it a preselection when there is only one.
-   *
-   * A failure is silent by design: the page's whole purpose is to create a bucket
-   * on a backend, and with the list empty the form already says "select a backend
-   * first". An error banner on top of that would describe a problem the user
-   * cannot act on from this page.
-   */
-  const { data: backends } = useAsyncLoad(listBackends, { onError: () => undefined });
+  The backend list, and with it a preselection when there is only one.
+  
+  A failure is silent by design: the page's whole purpose is to create a bucket
+  on a backend, and with the list empty the form already says "select a backend
+  first". An error banner on top of that would describe a problem the user
+  cannot act on from this page.
+  */
+  const { data: backends } = useAsyncLoad(listBackends, { onError: () => {} });
   const rows = backends ?? [];
 
   /**
-   * The selected backend, derived rather than stored.
-   *
-   * Only auto-selected when the list resolves to exactly one — more than one and
-   * the choice is the user's, none and there is nothing to pick. Deriving it
-   * during render instead of pushing it into an effect keeps the selection and
-   * the list from ever disagreeing: an effect that fired on the list would also
-   * fire on the user's own choice and fight it.
-   */
+  The selected backend, derived rather than stored.
+  
+  Only auto-selected when the list resolves to exactly one — more than one and
+  the choice is the user's, none and there is nothing to pick. Deriving it
+  during render instead of pushing it into an effect keeps the selection and
+  the list from ever disagreeing: an effect that fired on the list would also
+  fire on the user's own choice and fight it.
+  */
   const backend = chosen ?? (rows.length === 1 ? (rows[0]?.slug ?? '') : '');
 
   // Usernames live on backends (same email may own different handles per

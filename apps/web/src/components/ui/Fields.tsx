@@ -1,17 +1,17 @@
 import { cn } from '@rexezuge/web';
 
 /**
- * The two form pieces the kit does not have. `Input`, `Label`, `Select` and `Textarea` are the kit's
- * (`@rexezuge/web`); a native checkbox with a hint and an inline field hint are this app's.
- */
+The two form pieces the kit does not have. `Input`, `Label`, `Select` and `Textarea` are the kit's
+(`@rexezuge/web`); a native checkbox with a hint and an inline field hint are this app's.
+*/
 
 /**
- * A labelled native checkbox.
- *
- * Native rather than a rebuilt switch: the platform control keeps its keyboard
- * behaviour, its form semantics and its screen-reader announcement, and the
- * accent colour is enough to make it belong here.
- */
+A labelled native checkbox.
+
+Native rather than a rebuilt switch: the platform control keeps its keyboard
+behaviour, its form semantics and its screen-reader announcement, and the
+accent colour is enough to make it belong here.
+*/
 export function Checkbox({
   label,
   className,

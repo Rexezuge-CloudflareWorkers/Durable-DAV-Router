@@ -4,13 +4,13 @@ import { PAGE_SIZE_OPTIONS, hasNextPage, pageCountFor } from '../../lib/davPage'
 import { Button } from '@rexezuge/web';
 
 /**
- * Paging controls for the file listing.
- *
- * Renders nothing when the whole collection fits on one page, so a small folder
- * shows no pager at all rather than a disabled one — and nothing at all when the
- * backend does not implement paging, since there is then no page boundary to
- * navigate to.
- */
+Paging controls for the file listing.
+
+Renders nothing when the whole collection fits on one page, so a small folder
+shows no pager at all rather than a disabled one — and nothing at all when the
+backend does not implement paging, since there is then no page boundary to
+navigate to.
+*/
 function VolumeFilePager({
   page,
   limit,

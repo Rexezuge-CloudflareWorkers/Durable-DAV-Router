@@ -7,17 +7,17 @@ import { toLocalizedErrorMessage } from '../../lib/backendErrors';
 import { Button, Input } from '@rexezuge/web';
 
 /**
- * One create form, instantiated twice by `VolumeCredentialsCard` — once per
- * credential type. The single behavioural difference is that a server
- * credential has no expiry field and never sends an `expiresInDays`: the
- * backend mints it with a never-expiring sentinel instead. Two dedicated forms
- * and buttons are deliberate; a mode toggle leaves the owner unsure which type
- * a submit will mint.
- *
- * `server` and `backend` are separate arguments, in that order, because the
- * selector is the trailing argument throughout `credentialService`. A server
- * credential still has to carry the selector or it resolves to no backend.
- */
+One create form, instantiated twice by `VolumeCredentialsCard` — once per
+credential type. The single behavioural difference is that a server
+credential has no expiry field and never sends an `expiresInDays`: the
+backend mints it with a never-expiring sentinel instead. Two dedicated forms
+and buttons are deliberate; a mode toggle leaves the owner unsure which type
+a submit will mint.
+
+`server` and `backend` are separate arguments, in that order, because the
+selector is the trailing argument throughout `credentialService`. A server
+credential still has to carry the selector or it resolves to no backend.
+*/
 export function CredentialCreateForm({
   owner,
   volume,

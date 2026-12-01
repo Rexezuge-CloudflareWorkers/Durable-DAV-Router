@@ -7,14 +7,14 @@ import { Logo } from './Logo';
 import { ZERO_TRUST_AUTHENTICATION_PATH } from '../../lib/constants';
 
 /**
- * The shell header, on every route.
- *
- * It used to render only on `/`, so a bucket page had no way back to the
- * dashboard or into settings without editing the URL. The nav items are real
- * `NavLink`s rather than buttons calling `navigate()`: a link is what the
- * browser gives a context menu, a middle click and a keyboard `Enter`, and
- * `aria-current` is what tells assistive tech which section is open.
- */
+The shell header, on every route.
+
+It used to render only on `/`, so a bucket page had no way back to the
+dashboard or into settings without editing the URL. The nav items are real
+`NavLink`s rather than buttons calling `navigate()`: a link is what the
+browser gives a context menu, a middle click and a keyboard `Enter`, and
+`aria-current` is what tells assistive tech which section is open.
+*/
 function navClass({ isActive }: { isActive: boolean }): string {
   return cn(
     'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150',

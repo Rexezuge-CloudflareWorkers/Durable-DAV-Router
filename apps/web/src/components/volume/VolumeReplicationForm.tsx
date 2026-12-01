@@ -62,21 +62,21 @@ function modeHelp(t: (key: string, fallback: string) => string, mode: Replicatio
 }
 
 /**
- * The add-a-target form.
- *
- * `targetKind` drives which fields are rendered at all, so a URL for a sibling
- * bucket — or an owner and volume for an external server — cannot even be
- * submitted. The backend validates the same distinctions again; this only saves
- * the user from being told they are wrong.
- *
- * The intervals are the backend's own list, fetched with the targets and passed
- * in. A `<select>` whose value matches no `<option>` renders blank, so the local
- * constant is only ever a fallback for the very first paint.
- *
- * `backend` is threaded because the selector is what resolves which of the
- * account's backends this bucket lives on; omit it and an account with several
- * backends gets a `409` for a bucket that plainly exists.
- */
+The add-a-target form.
+
+`targetKind` drives which fields are rendered at all, so a URL for a sibling
+bucket — or an owner and volume for an external server — cannot even be
+submitted. The backend validates the same distinctions again; this only saves
+the user from being told they are wrong.
+
+The intervals are the backend's own list, fetched with the targets and passed
+in. A `<select>` whose value matches no `<option>` renders blank, so the local
+constant is only ever a fallback for the very first paint.
+
+`backend` is threaded because the selector is what resolves which of the
+account's backends this bucket lives on; omit it and an account with several
+backends gets a `409` for a bucket that plainly exists.
+*/
 export function VolumeReplicationForm({
   owner,
   volume,

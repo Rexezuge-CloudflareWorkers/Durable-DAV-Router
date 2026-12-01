@@ -33,14 +33,14 @@ export function VolumeSettingsTab({
   const [savingVisibility, setSavingVisibility] = useState(false);
 
   /**
-   * The parent's breadcrumb is kept in step with what this tab loads.
-   *
-   * `onUpdated` is called from inside the loader rather than from a second effect:
-   * a parent that passes an inline arrow re-renders on every state change, and
-   * when `onUpdated` was an effect dependency that re-fetched the bucket on each
-   * of those. `useAsyncLoad` reads its loader as an effect event, so closing over
-   * `onUpdated` costs no extra request and needs no ref to hold it.
-   */
+  The parent's breadcrumb is kept in step with what this tab loads.
+  
+  `onUpdated` is called from inside the loader rather than from a second effect:
+  a parent that passes an inline arrow re-renders on every state change, and
+  when `onUpdated` was an effect dependency that re-fetched the bucket on each
+  of those. `useAsyncLoad` reads its loader as an effect event, so closing over
+  `onUpdated` costs no extra request and needs no ref to hold it.
+  */
   const {
     data: detail,
     loading,

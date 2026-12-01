@@ -29,12 +29,12 @@ const BACKEND_TYPE_TO_FALLBACK: Record<string, string> = {
 };
 
 /**
- * Maps a fetch failure to a localized user-facing message. Backend `Message`
- * values stay English on the wire by design, so typed `BackendError`s resolve
- * to `errors.backend.*` and every other failure falls back to the
- * operation-specific localized message — raw backend English never reaches
- * the notice bar.
- */
+Maps a fetch failure to a localized user-facing message. Backend `Message`
+values stay English on the wire by design, so typed `BackendError`s resolve
+to `errors.backend.*` and every other failure falls back to the
+operation-specific localized message — raw backend English never reaches
+the notice bar.
+*/
 function toLocalizedErrorMessage(t: TranslateFn, error: unknown, fallbackKey: string, fallbackDefault: string): string {
   const type = getBackendErrorType(error);
   if (type) {

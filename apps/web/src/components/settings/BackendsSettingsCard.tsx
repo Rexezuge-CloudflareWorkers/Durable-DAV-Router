@@ -12,15 +12,15 @@ import { SkeletonRows } from '../ui/Skeleton';
 import { BackendRow } from './BackendRow';
 
 /**
- * The whole backend registry, and the only page that shows one.
- *
- * This card absorbed the dashboard's Backends section, so it carries both
- * halves: the registry edits (display name, delete) and the liveness view
- * (status, on-demand probe). It now also groups a live backend with the
- * replicas that point at it: the live row stays visible and the replicas are
- * behind an expander. That is presentation only — every replica is still a
- * fully functional row with its own Check and Delete.
- */
+The whole backend registry, and the only page that shows one.
+
+This card absorbed the dashboard's Backends section, so it carries both
+halves: the registry edits (display name, delete) and the liveness view
+(status, on-demand probe). It now also groups a live backend with the
+replicas that point at it: the live row stays visible and the replicas are
+behind an expander. That is presentation only — every replica is still a
+fully functional row with its own Check and Delete.
+*/
 export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'success' | 'error', message: string) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -58,13 +58,13 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
   );
 
   /**
-   * Apply a change, then re-read.
-   *
-   * The re-read is what keeps the rows consistent with what the backend stored;
-   * an update returns the row, but a concurrent change from another tab would be
-   * missed. A live backend's replicas are promoted server-side on delete, so the
-   * same re-read is what turns them into live rows here.
-   */
+  Apply a change, then re-read.
+  
+  The re-read is what keeps the rows consistent with what the backend stored;
+  an update returns the row, but a concurrent change from another tab would be
+  missed. A live backend's replicas are promoted server-side on delete, so the
+  same re-read is what turns them into live rows here.
+  */
   const change = useCallback(
     async (
       action: () => Promise<unknown>,
@@ -100,13 +100,13 @@ export function BackendsSettingsCard({ showNotice }: { showNotice: (kind: 'succe
     });
 
   /**
-   * One origin probe, on demand.
-   *
-   * `GET /user/backends/:slug/probe` also writes `last_status`/`last_seen_at`
-   * through `recordProbe`, so the re-read is what makes this row's own status
-   * line reflect the probe — without it the notice reports a fresh answer while
-   * the row underneath still shows the old one.
-   */
+  One origin probe, on demand.
+  
+  `GET /user/backends/:slug/probe` also writes `last_status`/`last_seen_at`
+  through `recordProbe`, so the re-read is what makes this row's own status
+  line reflect the probe — without it the notice reports a fresh answer while
+  the row underneath still shows the old one.
+  */
   const check = async (slug: string) => {
     setProbing(slug);
     try {

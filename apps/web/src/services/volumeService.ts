@@ -2,13 +2,13 @@ import type { AggregatedVolume, BackendHealth, DavHrefPrefixMode, VolumeDetail }
 import { routerApi } from './apiClient';
 
 /**
- * The backend's volume JSON, verbatim.
- *
- * The router proxies `/user/volumes*` without reshaping it, so every field is
- * the backend's own. `hrefPrefixMode` is optional because a backend predating
- * the setting omits it — coercing here rather than at each read keeps the
- * "unknown means the conforming default" rule in one place.
- */
+The backend's volume JSON, verbatim.
+
+The router proxies `/user/volumes*` without reshaping it, so every field is
+the backend's own. `hrefPrefixMode` is optional because a backend predating
+the setting omits it — coercing here rather than at each read keeps the
+"unknown means the conforming default" rule in one place.
+*/
 type VolumeJson = {
   owner: string;
   name: string;
@@ -56,9 +56,9 @@ export async function deleteVolume(owner: string, volume: string, backend?: stri
 }
 
 /**
- * Create a bucket on a backend. The backend's own answer is relayed, so its fields (`owner`, `name`, ...) are the
- * backend's; the caller reads the ones it needs.
- */
+Create a bucket on a backend. The backend's own answer is relayed, so its fields (`owner`, `name`, ...) are the
+backend's; the caller reads the ones it needs.
+*/
 export async function createVolume(
   backend: string,
   input: { owner: string; name: string; isPrivate: boolean },

@@ -18,20 +18,20 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
   const [expandedSlugs, setExpandedSlugs] = useState<ReadonlySet<string>>(() => new Set());
 
   /**
-   * The buckets, grouped by the backend that holds them.
-   *
-   * One request. The backend registry lives in `/settings`, so this is no
-   * longer a two-request pair with a fail-soft second half — the `.catch()`
-   * that kept a dead `/user/backends` from blanking the buckets has nothing
-   * left to guard, and the fan-out health badges that needed it moved with the
-   * registry.
-   *
-   * `useAsyncLoad` carries the cancellation guard. This effect had none for its
-   * whole life, which made it the one load effect of seven without one:
-   * StrictMode's double-invoked mount effects, and any refresh overlapping a
-   * slow request, left the *superseded* response winning — the dashboard
-   * showing pre-refresh buckets with no spinner and no error.
-   */
+  The buckets, grouped by the backend that holds them.
+  
+  One request. The backend registry lives in `/settings`, so this is no
+  longer a two-request pair with a fail-soft second half — the `.catch()`
+  that kept a dead `/user/backends` from blanking the buckets has nothing
+  left to guard, and the fan-out health badges that needed it moved with the
+  registry.
+  
+  `useAsyncLoad` carries the cancellation guard. This effect had none for its
+  whole life, which made it the one load effect of seven without one:
+  StrictMode's double-invoked mount effects, and any refresh overlapping a
+  slow request, left the *superseded* response winning — the dashboard
+  showing pre-refresh buckets with no spinner and no error.
+  */
   const { data, loading, reload } = useAsyncLoad(listMyVolumes, {
     onError: (error) => showNotice('error', toLocalizedErrorMessage(t, error, 'errors.failedToLoadVolumes', 'Failed To Load Buckets.')),
   });
@@ -40,13 +40,13 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
   const refresh = reload;
 
   /**
-   * Buckets bucketed by the backend that holds them.
-   *
-   * Memoised because it is a pure derivation of `volumes`: without it, an
-   * unrelated re-render — a notice appearing, a probe finishing — rebuilds the
-   * map and hands every row a new array, re-rendering the whole dashboard for no
-   * change in what it shows.
-   */
+  Buckets bucketed by the backend that holds them.
+  
+  Memoised because it is a pure derivation of `volumes`: without it, an
+  unrelated re-render — a notice appearing, a probe finishing — rebuilds the
+  map and hands every row a new array, re-rendering the whole dashboard for no
+  change in what it shows.
+  */
   const grouped = useMemo(
     () =>
       // eslint-disable-next-line unicorn/prefer-group-by -- target ES2021 has no Map.groupBy.
@@ -61,10 +61,10 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
   );
 
   /**
-   * Replica relationships come from the same `/user/volumes` response as the
-   * buckets (`backends[]`), so the dashboard stays a one-request page. Sections
-   * whose parent holds no buckets stay top-level rather than disappearing.
-   */
+  Replica relationships come from the same `/user/volumes` response as the
+  buckets (`backends[]`), so the dashboard stays a one-request page. Sections
+  whose parent holds no buckets stay top-level rather than disappearing.
+  */
   const replicaOfBySlug = useMemo(() => buildReplicaOfMap(data?.backends ?? []), [data]);
   const sections = useMemo(() => groupVolumeSections([...grouped], replicaOfBySlug), [grouped, replicaOfBySlug]);
 
@@ -102,11 +102,11 @@ export function DashboardView({ showNotice }: { showNotice: (kind: 'success' | '
   };
 
   /**
-   * One backend section, optionally holding collapsed replica sections.
-   *
-   * Replicas keep their own `?backend=` links — grouping changes only which
-   * headers are visible, never which backend answers a bucket request.
-   */
+  One backend section, optionally holding collapsed replica sections.
+  
+  Replicas keep their own `?backend=` links — grouping changes only which
+  headers are visible, never which backend answers a bucket request.
+  */
   const renderSection = (section: VolumeSection, nested: boolean): React.ReactNode => {
     const replicaCount = section.replicas.length;
     const open = searching || expandedSlugs.has(section.slug);

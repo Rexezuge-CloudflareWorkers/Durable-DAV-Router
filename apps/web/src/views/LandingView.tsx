@@ -4,7 +4,7 @@ import { ZERO_TRUST_AUTHENTICATION_PATH } from '../lib/constants';
 import { AppPage, Button, Card } from '@rexezuge/web';
 
 function signIn() {
-  globalThis.location.assign(ZERO_TRUST_AUTHENTICATION_PATH);
+  location.assign(ZERO_TRUST_AUTHENTICATION_PATH);
 }
 
 export function LandingView() {

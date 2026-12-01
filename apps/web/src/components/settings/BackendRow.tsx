@@ -6,14 +6,14 @@ import { IconButton } from '../ui/IconButton';
 import { FieldHint } from '../ui/Fields';
 
 /**
- * One row of the backend registry, shared by live backends and the replicas
- * tucked under them.
- *
- * The row deliberately knows nothing about grouping: its parent decides which
- * rows are visible and passes `isReplica` down for the badge and the indent.
- * Editing covers both name and replica relationship so a single Save produces
- * one PATCH — and one re-read — rather than two competing ones.
- */
+One row of the backend registry, shared by live backends and the replicas
+tucked under them.
+
+The row deliberately knows nothing about grouping: its parent decides which
+rows are visible and passes `isReplica` down for the badge and the indent.
+Editing covers both name and replica relationship so a single Save produces
+one PATCH — and one re-read — rather than two competing ones.
+*/
 export interface BackendRowProps {
   backend: RouterBackend;
   isReplica: boolean;
