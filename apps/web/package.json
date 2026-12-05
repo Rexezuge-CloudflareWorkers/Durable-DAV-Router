@@ -14,7 +14,7 @@
     "@rexezuge/shared": "catalog:",
     "@rexezuge/web": "catalog:",
     "class-variance-authority": "0.7.1",
-    "i18next": "^27.2.9",
+    "i18next": "^27.2.10",
     "lucide-react": "1.75.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
