@@ -24,7 +24,7 @@
     "@rexezuge/runtime": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "typescript": "6.0.3"
   }
 }
