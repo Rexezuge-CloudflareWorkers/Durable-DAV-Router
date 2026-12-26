@@ -54,7 +54,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-sonarjs": "4.2.3",
-    "eslint-plugin-unicorn": "80.0.0",
+    "eslint-plugin-unicorn": "81.0.2",
     "globals": "17.15.1",
     "i18next": "^27.2.16",
     "jsdom": "31.0.1",
