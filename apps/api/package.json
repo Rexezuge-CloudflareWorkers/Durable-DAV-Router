@@ -17,7 +17,7 @@
     "@rexezuge/http": "catalog:",
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:",
-    "chanfana": "3.7.0",
+    "chanfana": "3.7.1",
     "hono": "4.13.26"
   },
   "devDependencies": {
