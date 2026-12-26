@@ -17,7 +17,7 @@
     "@rexezuge/errors": "catalog:",
     "@rexezuge/http": "catalog:",
     "@rexezuge/web": "catalog:",
-    "lucide-react": "1.75.0",
+    "lucide-react": "1.96.0",
     "vitest": "4.1.11"
   },
   "devDependencies": {
